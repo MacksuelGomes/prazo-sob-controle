@@ -1,5 +1,5 @@
 // ============================================================
-// Configuração do Firebase — Prazo sob Controle
+// Configuração do Firebase — Dux Jurídico
 // ------------------------------------------------------------
 // Projeto Firebase "Prazo sob Controle" (prazo-sob-controle),
 // criado em 11/12/2026. Estes valores são identificadores

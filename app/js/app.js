@@ -1,4 +1,4 @@
-// Prazo sob Controle — ponto de entrada e roteador do app.
+// Dux Jurídico — ponto de entrada e roteador do app.
 // Telas conforme o estado de autenticação:
 //   sem login            -> login / cadastro
 //   logado sem empresa   -> criar empresa
@@ -461,7 +461,7 @@ async function mostrarAceiteConvite() {
   $('convite-descricao').textContent = nomeEmpresa
     ? `Você foi convidado para entrar em ${nomeEmpresa} como ${papel}. ` +
       'Ao aceitar, você passa a ver processos, prazos e pautas desse escritório.'
-    : `Você foi convidado para entrar num escritório no Prazo sob Controle como ${papel}. ` +
+    : `Você foi convidado para entrar num escritório no Dux Jurídico como ${papel}. ` +
       'Ao aceitar, você passa a ver processos, prazos e pautas desse escritório.';
 }
 

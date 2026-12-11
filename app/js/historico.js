@@ -1,4 +1,4 @@
-// Módulos Histórico e Alertas — Prazo sob Controle
+// Módulos Histórico e Alertas — Dux Jurídico
 // Histórico: empresas/{empresaId}/historico (últimos registros).
 // Alertas: preferências em empresas/{empresaId}/configuracoes/alertas-{uid}
 // e "Resumo do dia" gerado dos dados atuais. Envio de e-mail NÃO é feito

@@ -1,4 +1,4 @@
-// Autenticação — Prazo sob Controle
+// Autenticação — Dux Jurídico
 // Login e cadastro por e-mail/senha e login com Google (Firebase Auth).
 
 import {

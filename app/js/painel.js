@@ -1,4 +1,4 @@
-// Painel inicial — Prazo sob Controle
+// Painel inicial — Dux Jurídico
 // Contadores lidos de empresas/{empresaId}/prazos e /pautas.
 
 import {

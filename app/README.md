@@ -1,4 +1,6 @@
-# Prazo sob Controle — app (MVP)
+# Dux Jurídico — app (MVP)
+
+> Prazo sob controle. Produto Ascensão Empreendedora. Identificadores técnicos (repositório, Firebase, Supabase) mantêm o nome interno `prazo-sob-controle`.
 
 Front-end do sistema SaaS multiempresa, em HTML + JavaScript vanilla
 (ES6 Modules) + Firebase (Auth e Firestore via CDN) e Supabase Storage

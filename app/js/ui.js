@@ -1,4 +1,4 @@
-// Utilidades compartilhadas de interface — Prazo sob Controle
+// Utilidades compartilhadas de interface — Dux Jurídico
 // Formatação, datas, validação CNJ, modal de formulário, confirmação e toast.
 
 import {

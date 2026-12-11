@@ -1,4 +1,4 @@
-// Cálculo de prazo jurídico em dias úteis — Prazo sob Controle
+// Cálculo de prazo jurídico em dias úteis — Dux Jurídico
 // Módulo puro (sem Firebase/DOM): datas ISO yyyy-mm-dd entram e saem.
 //
 // Regras aplicadas (sugestão, sempre com conferência humana):

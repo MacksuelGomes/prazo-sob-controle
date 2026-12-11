@@ -1,4 +1,4 @@
-// Empresa e perfil do usuário — Prazo sob Controle
+// Empresa e perfil do usuário — Dux Jurídico
 // Modelo de dados conforme 09-arquitetura-saas-multiempresa.md:
 //   usuarios/{uid}        { nome, email, empresaId, papel, ativo, criadoEm }
 //   empresas/{empresaId}  { nome, segmento, plano, status, donoUid, criadoEm }

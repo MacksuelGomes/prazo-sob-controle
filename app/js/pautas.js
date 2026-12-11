@@ -23,6 +23,7 @@ import {
   opcoesResponsavel,
   nomeMembro,
   cabecalhoModulo,
+  cabecalhoEmbutido,
   registrarHistorico,
 } from './ui.js';
 
@@ -40,13 +41,16 @@ export function montarPautas(container, ctx, params = {}) {
   let pautas = [];
   let cadastros = [];
 
+  const embutido = Boolean(params.cadastroId);
   container.innerHTML = `
-    ${cabecalhoModulo({
-      titulo: 'Pautas',
-      apoio: 'Compromissos com data e hora, checklist de preparo e responsável.',
-      rotuloNovo: 'Nova pauta',
-      podeEscrever: ctx.podeEscrever,
-    })}
+    ${embutido
+      ? cabecalhoEmbutido({ titulo: 'Pautas', rotuloNovo: 'Nova pauta', podeEscrever: ctx.podeEscrever })
+      : cabecalhoModulo({
+          titulo: 'Pautas',
+          apoio: 'Compromissos com data e hora, checklist de preparo e responsável.',
+          rotuloNovo: 'Nova pauta',
+          podeEscrever: ctx.podeEscrever,
+        })}
     <div id="pautas-lista"><p class="carregando">Carregando…</p></div>`;
 
   const listaEl = container.querySelector('#pautas-lista');
@@ -57,22 +61,23 @@ export function montarPautas(container, ctx, params = {}) {
   }
 
   function ordenadas() {
+    const base = embutido ? pautas.filter((p) => p.cadastroId === params.cadastroId) : pautas;
     const agora = new Date().toISOString().slice(0, 16);
-    const futuras = pautas
+    const futuras = base
       .filter((p) => String(p.dataHora || '') >= agora)
       .sort((a, b) => String(a.dataHora).localeCompare(String(b.dataHora)));
-    const passadas = pautas
+    const passadas = base
       .filter((p) => String(p.dataHora || '') < agora)
       .sort((a, b) => String(b.dataHora).localeCompare(String(a.dataHora)));
     return [...futuras, ...passadas];
   }
 
   function renderizar() {
-    if (pautas.length === 0) {
+    if ((embutido ? pautas.filter((p) => p.cadastroId === params.cadastroId) : pautas).length === 0) {
       listaEl.innerHTML = estadoVazio(
         'Nenhuma pauta ainda.',
         ctx.podeEscrever
-          ? 'Marque a primeira audiência, reunião ou compromisso da equipe.'
+          ? embutido ? 'Nenhuma pauta ligada a este cadastro ainda.' : 'Marque a primeira audiência, reunião ou compromisso da equipe.'
           : 'Quando a equipe marcar pautas, elas aparecem aqui.'
       );
       return;
@@ -165,7 +170,7 @@ export function montarPautas(container, ctx, params = {}) {
         const dados = { ...resto, checklist };
         if (pauta) {
           await updateDoc(doc(db, 'empresas', ctx.empresaId, 'pautas', pauta.id), dados);
-          registrarHistorico(ctx, { acao: 'atualizou', entidade: 'pauta', entidadeId: pauta.id, descricao: `${TIPOS_PAUTA[dados.tipo] || dados.tipo} · ${dados.dataHora}` });
+          registrarHistorico(ctx, { acao: 'atualizou', entidade: 'pauta', entidadeId: pauta.id, descricao: `${TIPOS_PAUTA[dados.tipo] || dados.tipo} · ${dados.dataHora}`, cadastroId: dados.cadastroId || '' });
           toast('Pauta atualizada.');
         } else {
           const ref = await addDoc(colecaoEmpresa(ctx.empresaId, 'pautas'), {
@@ -173,7 +178,7 @@ export function montarPautas(container, ctx, params = {}) {
             criadoEm: serverTimestamp(),
             criadoPor: ctx.perfil.uid,
           });
-          registrarHistorico(ctx, { acao: 'criou', entidade: 'pauta', entidadeId: ref.id, descricao: `${TIPOS_PAUTA[dados.tipo] || dados.tipo} · ${dados.dataHora}` });
+          registrarHistorico(ctx, { acao: 'criou', entidade: 'pauta', entidadeId: ref.id, descricao: `${TIPOS_PAUTA[dados.tipo] || dados.tipo} · ${dados.dataHora}`, cadastroId: dados.cadastroId || '' });
           toast('Pauta marcada.');
           if (params.aoSalvar) await params.aoSalvar(ref.id);
         }
@@ -186,7 +191,7 @@ export function montarPautas(container, ctx, params = {}) {
     if (!botao) return;
     const acao = botao.dataset.acao;
     if (acao === 'novo') {
-      abrirForm();
+      abrirForm(null, embutido ? { cadastroId: params.cadastroId } : {});
       return;
     }
     const id = botao.closest('.item')?.dataset.id;
@@ -201,7 +206,7 @@ export function montarPautas(container, ctx, params = {}) {
       });
       if (!ok) return;
       await deleteDoc(doc(db, 'empresas', ctx.empresaId, 'pautas', pauta.id));
-      registrarHistorico(ctx, { acao: 'excluiu', entidade: 'pauta', entidadeId: pauta.id, descricao: TIPOS_PAUTA[pauta.tipo] || '' });
+      registrarHistorico(ctx, { acao: 'excluiu', entidade: 'pauta', entidadeId: pauta.id, descricao: TIPOS_PAUTA[pauta.tipo] || '', cadastroId: pauta.cadastroId || '' });
       toast('Pauta excluída.');
     }
   });

@@ -26,6 +26,7 @@ import {
   opcoesResponsavel,
   nomeMembro,
   cabecalhoModulo,
+  cabecalhoEmbutido,
   registrarHistorico,
 } from './ui.js';
 
@@ -50,13 +51,16 @@ export function montarPrazos(container, ctx, params = {}) {
   let cadastros = [];
   let filtroStatus = 'todos';
 
+  const embutido = Boolean(params.cadastroId);
   container.innerHTML = `
-    ${cabecalhoModulo({
-      titulo: 'Prazos',
-      apoio: 'Data fatal definida e conferida por gente. O sistema cuida da margem interna e do alerta.',
-      rotuloNovo: 'Novo prazo',
-      podeEscrever: ctx.podeEscrever,
-    })}
+    ${embutido
+      ? cabecalhoEmbutido({ titulo: 'Prazos', rotuloNovo: 'Novo prazo', podeEscrever: ctx.podeEscrever })
+      : cabecalhoModulo({
+          titulo: 'Prazos',
+          apoio: 'Data fatal definida e conferida por gente. O sistema cuida da margem interna e do alerta.',
+          rotuloNovo: 'Novo prazo',
+          podeEscrever: ctx.podeEscrever,
+        })}
     <div class="toolbar">
       <label class="toolbar-rotulo" for="prazos-filtro">Status</label>
       <select id="prazos-filtro">
@@ -76,15 +80,16 @@ export function montarPrazos(container, ctx, params = {}) {
   }
 
   function renderizar() {
-    const visiveis = prazos
+    const base = embutido ? prazos.filter((p) => p.cadastroId === params.cadastroId) : prazos;
+    const visiveis = base
       .filter((p) => filtroStatus === 'todos' || p.status === filtroStatus)
       .sort((a, b) => String(a.dataFatal || '').localeCompare(String(b.dataFatal || '')));
 
-    if (prazos.length === 0) {
+    if (base.length === 0) {
       listaEl.innerHTML = estadoVazio(
         'Nenhum prazo ainda.',
         ctx.podeEscrever
-          ? 'Cadastre o primeiro prazo com data fatal e margem interna.'
+          ? embutido ? 'Nenhum prazo ligado a este cadastro ainda. Use "Novo prazo" para lançar o primeiro.' : 'Cadastre o primeiro prazo com data fatal e margem interna.'
           : 'Quando a equipe lançar prazos, eles aparecem aqui.'
       );
       return;
@@ -169,7 +174,7 @@ export function montarPrazos(container, ctx, params = {}) {
         }
         if (prazo) {
           await updateDoc(doc(db, 'empresas', ctx.empresaId, 'prazos', prazo.id), dados);
-          registrarHistorico(ctx, { acao: 'atualizou', entidade: 'prazo', entidadeId: prazo.id, descricao: `${dados.tipo} · fatal ${dados.dataFatal}` });
+          registrarHistorico(ctx, { acao: 'atualizou', entidade: 'prazo', entidadeId: prazo.id, descricao: `${dados.tipo} · fatal ${dados.dataFatal}`, cadastroId: dados.cadastroId || '' });
           toast('Prazo atualizado.');
         } else {
           const ref = await addDoc(colecaoEmpresa(ctx.empresaId, 'prazos'), {
@@ -177,7 +182,7 @@ export function montarPrazos(container, ctx, params = {}) {
             criadoEm: serverTimestamp(),
             criadoPor: ctx.perfil.uid,
           });
-          registrarHistorico(ctx, { acao: 'criou', entidade: 'prazo', entidadeId: ref.id, descricao: `${dados.tipo} · fatal ${dados.dataFatal}` });
+          registrarHistorico(ctx, { acao: 'criou', entidade: 'prazo', entidadeId: ref.id, descricao: `${dados.tipo} · fatal ${dados.dataFatal}`, cadastroId: dados.cadastroId || '' });
           toast('Prazo lançado.');
           if (params.aoSalvar) await params.aoSalvar(ref.id);
         }
@@ -195,7 +200,7 @@ export function montarPrazos(container, ctx, params = {}) {
     if (!botao) return;
     const acao = botao.dataset.acao;
     if (acao === 'novo') {
-      abrirForm();
+      abrirForm(null, embutido ? { cadastroId: params.cadastroId } : {});
       return;
     }
     const id = botao.closest('.item')?.dataset.id;
@@ -209,12 +214,12 @@ export function montarPrazos(container, ctx, params = {}) {
         conferidoPor: ctx.perfil.uid,
         conferidoEm: serverTimestamp(),
       });
-      registrarHistorico(ctx, { acao: 'conferiu', entidade: 'prazo', entidadeId: prazo.id, descricao: `${prazo.tipo || 'Prazo'} · fatal ${prazo.dataFatal}` });
+      registrarHistorico(ctx, { acao: 'conferiu', entidade: 'prazo', entidadeId: prazo.id, descricao: `${prazo.tipo || 'Prazo'} · fatal ${prazo.dataFatal}`, cadastroId: prazo.cadastroId || '' });
       toast('Prazo conferido e registrado.');
     }
     if (acao === 'concluir') {
       await updateDoc(ref, { status: 'concluido' });
-      registrarHistorico(ctx, { acao: 'concluiu', entidade: 'prazo', entidadeId: prazo.id, descricao: prazo.tipo || '' });
+      registrarHistorico(ctx, { acao: 'concluiu', entidade: 'prazo', entidadeId: prazo.id, descricao: prazo.tipo || '', cadastroId: prazo.cadastroId || '' });
       toast('Prazo concluído.');
     }
     if (acao === 'excluir') {
@@ -225,7 +230,7 @@ export function montarPrazos(container, ctx, params = {}) {
       });
       if (!ok) return;
       await deleteDoc(ref);
-      registrarHistorico(ctx, { acao: 'excluiu', entidade: 'prazo', entidadeId: prazo.id, descricao: prazo.tipo || '' });
+      registrarHistorico(ctx, { acao: 'excluiu', entidade: 'prazo', entidadeId: prazo.id, descricao: prazo.tipo || '', cadastroId: prazo.cadastroId || '' });
       toast('Prazo excluído.');
     }
   });

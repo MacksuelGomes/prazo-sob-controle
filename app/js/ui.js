@@ -292,10 +292,39 @@ export function cabecalhoModulo({ titulo, apoio, rotuloNovo, podeEscrever }) {
 }
 
 
+// ---------- Moeda e momento ----------
+
+export function fmtMoeda(valor) {
+  const numero = Number(valor);
+  if (!Number.isFinite(numero) || valor === '' || valor === null || valor === undefined) return '—';
+  return numero.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+}
+
+export function fmtMomento(valor) {
+  if (!valor) return 'agora';
+  const data = typeof valor.toDate === 'function' ? valor.toDate() : new Date(valor);
+  if (Number.isNaN(data.getTime())) return '';
+  return data.toLocaleString('pt-BR', {
+    day: '2-digit', month: '2-digit', year: 'numeric',
+    hour: '2-digit', minute: '2-digit',
+  });
+}
+
+// Cabeçalho compacto para módulo embutido numa aba da ficha do cadastro.
+export function cabecalhoEmbutido({ titulo, rotuloNovo, podeEscrever }) {
+  return `
+    <div class="aba-cabecalho">
+      <h2>${esc(titulo)}</h2>
+      ${podeEscrever && rotuloNovo
+        ? `<button type="button" class="botao botao-primario botao-novo" data-acao="novo">${esc(rotuloNovo)}</button>`
+        : ''}
+    </div>`;
+}
+
 // ---------- Histórico e auditoria ----------
 // Registro leve de quem fez o quê. Nunca bloqueia a ação principal:
 // se o log falhar, a operação já concluída continua válida.
-export function registrarHistorico(ctx, { acao, entidade, entidadeId = '', descricao = '' }) {
+export function registrarHistorico(ctx, { acao, entidade, entidadeId = '', descricao = '', cadastroId = '' }) {
   if (!ctx?.empresaId || !ctx?.perfil) return;
   addDoc(colecaoEmpresa(ctx.empresaId, 'historico'), {
     uid: ctx.perfil.uid,
@@ -304,6 +333,7 @@ export function registrarHistorico(ctx, { acao, entidade, entidadeId = '', descr
     entidade,
     entidadeId,
     descricao,
+    cadastroId: cadastroId || '',
     criadoEm: serverTimestamp(),
   }).catch((erro) => console.warn('Histórico não registrado:', erro));
 }

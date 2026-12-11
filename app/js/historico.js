@@ -26,46 +26,44 @@ import {
   estadoVazio,
   badge,
   cabecalhoModulo,
+  cabecalhoEmbutido,
+  fmtMomento,
   registrarHistorico,
 } from './ui.js';
 import { TIPOS_PAUTA } from './pautas.js';
 
 // ---------- Histórico e auditoria ----------
 
-function fmtMomento(valor) {
-  if (!valor) return 'agora';
-  const data = typeof valor.toDate === 'function' ? valor.toDate() : new Date(valor);
-  if (Number.isNaN(data.getTime())) return '';
-  return data.toLocaleString('pt-BR', {
-    day: '2-digit', month: '2-digit', year: 'numeric',
-    hour: '2-digit', minute: '2-digit',
-  });
-}
-
-export function montarHistorico(container, ctx) {
+export function montarHistorico(container, ctx, params = {}) {
+  const embutido = Boolean(params.cadastroId);
   container.innerHTML = `
-    ${cabecalhoModulo({
-      titulo: 'Histórico e auditoria',
-      apoio: 'Quem fez o quê no ambiente da empresa: criações, edições, exclusões e conferências.',
-      podeEscrever: false,
-    })}
+    ${embutido
+      ? cabecalhoEmbutido({ titulo: 'Histórico', podeEscrever: false })
+      : cabecalhoModulo({
+          titulo: 'Histórico e auditoria',
+          apoio: 'Quem fez o quê no ambiente da empresa: criações, edições, exclusões e conferências.',
+          podeEscrever: false,
+        })}
     <div id="historico-lista"><p class="carregando">Carregando…</p></div>`;
 
   const listaEl = container.querySelector('#historico-lista');
   const consulta = query(
     colecaoEmpresa(ctx.empresaId, 'historico'),
     orderBy('criadoEm', 'desc'),
-    limit(100)
+    limit(embutido ? 300 : 100)
   );
 
   const cancelar = onSnapshot(
     consulta,
     (snap) => {
-      const registros = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+      const todos = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+      const registros = embutido
+        ? todos.filter((r) => r.cadastroId === params.cadastroId || r.entidadeId === params.cadastroId)
+        : todos;
       if (registros.length === 0) {
         listaEl.innerHTML = estadoVazio(
           'Nenhum registro ainda.',
-          'Assim que a equipe criar, editar ou conferir algo, aparece aqui.'
+          embutido ? 'Movimentações deste cadastro e dos itens ligados a ele aparecem aqui.' : 'Assim que a equipe criar, editar ou conferir algo, aparece aqui.'
         );
         return;
       }

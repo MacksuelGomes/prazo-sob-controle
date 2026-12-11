@@ -26,6 +26,7 @@ import {
   opcoesResponsavel,
   nomeMembro,
   cabecalhoModulo,
+  cabecalhoEmbutido,
   registrarHistorico,
 } from './ui.js';
 
@@ -37,18 +38,21 @@ function classeValidade(documento) {
   return 'urgencia-ok';
 }
 
-export function montarDocumentos(container, ctx) {
+export function montarDocumentos(container, ctx, params = {}) {
   const rotulos = rotuloCadastro(ctx.empresa.segmento);
   let documentos = [];
   let cadastros = [];
 
+  const embutido = Boolean(params.cadastroId);
   container.innerHTML = `
-    ${cabecalhoModulo({
-      titulo: 'Documentos',
-      apoio: 'Procurações, certidões, alvarás e o que mais tiver validade. Vencendo em 30 dias aparece em destaque.',
-      rotuloNovo: 'Novo documento',
-      podeEscrever: ctx.podeEscrever,
-    })}
+    ${embutido
+      ? cabecalhoEmbutido({ titulo: 'Documentos', rotuloNovo: 'Novo documento', podeEscrever: ctx.podeEscrever })
+      : cabecalhoModulo({
+          titulo: 'Documentos',
+          apoio: 'Procurações, certidões, alvarás e o que mais tiver validade. Vencendo em 30 dias aparece em destaque.',
+          rotuloNovo: 'Novo documento',
+          podeEscrever: ctx.podeEscrever,
+        })}
     <div id="documentos-lista"><p class="carregando">Carregando…</p></div>`;
 
   const listaEl = container.querySelector('#documentos-lista');
@@ -59,16 +63,17 @@ export function montarDocumentos(container, ctx) {
   }
 
   function renderizar() {
-    if (documentos.length === 0) {
+    const base = embutido ? documentos.filter((d) => d.cadastroId === params.cadastroId) : documentos;
+    if (base.length === 0) {
       listaEl.innerHTML = estadoVazio(
         'Nenhum documento ainda.',
         ctx.podeEscrever
-          ? 'Cadastre o primeiro documento com validade para nunca ser pego de surpresa.'
+          ? embutido ? 'Nenhum documento ligado a este cadastro ainda.' : 'Cadastre o primeiro documento com validade para nunca ser pego de surpresa.'
           : 'Quando a equipe cadastrar documentos, eles aparecem aqui.'
       );
       return;
     }
-    const ordenados = [...documentos].sort((a, b) =>
+    const ordenados = [...base].sort((a, b) =>
       String(a.validade || '9999').localeCompare(String(b.validade || '9999'))
     );
     listaEl.innerHTML = `<ul class="lista">${ordenados
@@ -103,7 +108,7 @@ export function montarDocumentos(container, ctx) {
       .join('')}</ul>`;
   }
 
-  function abrirForm(documento = null) {
+  function abrirForm(documento = null, prefill = {}) {
     abrirFormulario({
       titulo: documento ? 'Editar documento' : 'Novo documento',
       textoSalvar: documento ? 'Salvar alterações' : 'Cadastrar',
@@ -113,7 +118,7 @@ export function montarDocumentos(container, ctx) {
         { nome: 'validade', rotulo: 'Validade', tipo: 'date', valor: documento?.validade,
           obrigatorio: true },
         { nome: 'cadastroId', rotulo: `Ligado a qual ${rotulos.singular}? (opcional)`,
-          tipo: 'select', valor: documento?.cadastroId || '',
+          tipo: 'select', valor: documento?.cadastroId || prefill.cadastroId || '',
           opcoes: [
             { valor: '', rotulo: `Sem ${rotulos.singular} ligado` },
             ...cadastros.map((c) => ({ valor: c.id, rotulo: c.titulo || c.identificador || c.id })),
@@ -128,15 +133,15 @@ export function montarDocumentos(container, ctx) {
       aoSalvar: async (valores) => {
         if (documento) {
           await updateDoc(doc(db, 'empresas', ctx.empresaId, 'documentos', documento.id), valores);
-          registrarHistorico(ctx, { acao: 'atualizou', entidade: 'documento', entidadeId: documento.id, descricao: valores.nome });
+          registrarHistorico(ctx, { acao: 'atualizou', entidade: 'documento', entidadeId: documento.id, descricao: valores.nome, cadastroId: valores.cadastroId || '' });
           toast('Documento atualizado.');
         } else {
-          await addDoc(colecaoEmpresa(ctx.empresaId, 'documentos'), {
+          const ref = await addDoc(colecaoEmpresa(ctx.empresaId, 'documentos'), {
             ...valores,
             criadoEm: serverTimestamp(),
             criadoPor: ctx.perfil.uid,
           });
-          registrarHistorico(ctx, { acao: 'criou', entidade: 'documento', descricao: valores.nome });
+          registrarHistorico(ctx, { acao: 'criou', entidade: 'documento', entidadeId: ref.id, descricao: valores.nome, cadastroId: valores.cadastroId || '' });
           toast('Documento cadastrado.');
         }
       },
@@ -148,7 +153,7 @@ export function montarDocumentos(container, ctx) {
     if (!botao) return;
     const acao = botao.dataset.acao;
     if (acao === 'novo') {
-      abrirForm();
+      abrirForm(null, embutido ? { cadastroId: params.cadastroId } : {});
       return;
     }
     const id = botao.closest('.item')?.dataset.id;
@@ -163,7 +168,7 @@ export function montarDocumentos(container, ctx) {
       });
       if (!ok) return;
       await deleteDoc(doc(db, 'empresas', ctx.empresaId, 'documentos', documento.id));
-      registrarHistorico(ctx, { acao: 'excluiu', entidade: 'documento', entidadeId: documento.id, descricao: documento.nome || '' });
+      registrarHistorico(ctx, { acao: 'excluiu', entidade: 'documento', entidadeId: documento.id, descricao: documento.nome || '', cadastroId: documento.cadastroId || '' });
       toast('Documento excluído.');
     }
   });

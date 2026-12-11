@@ -69,7 +69,12 @@ Depois abra <http://localhost:8000>.
 ## Módulos (área logada)
 
 Painel (contadores em tempo real), Cadastros (rótulo por segmento; CNJ
-validado no jurídico), Prazos (margem interna, conferir registrado),
+validado no jurídico; formulário completo do processo — cliente, parte
+contrária, tribunal, vara, classe, assunto, fase, distribuição, valor
+da causa — lista com busca, filtro por fase e ordenação por próximo
+prazo, e ficha do cadastro com abas internas estilo Projuris: Resumo,
+Prazos, Pautas, Publicações, Documentos e Histórico filtrados pelo
+cadastro), Prazos (margem interna, conferir registrado),
 Pautas (checklist de preparo), Publicações (só jurídico; triagem vira
 prazo/pauta/ciência), Documentos (validade), Calendário mensal, Equipe
 (papéis e convites registrados — aceite automático é a próxima etapa),

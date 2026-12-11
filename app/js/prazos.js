@@ -167,6 +167,7 @@ export function montarPrazos(container, ctx, params = {}) {
           ...valores,
           margemInternaDias: margem,
           dataInterna: somarDias(valores.dataFatal, -margem),
+          atualizadoEm: serverTimestamp(),
         };
         if (dados.status === 'conferido' && !prazo?.conferidoPor) {
           dados.conferidoPor = ctx.perfil.uid;
@@ -213,12 +214,13 @@ export function montarPrazos(container, ctx, params = {}) {
         status: 'conferido',
         conferidoPor: ctx.perfil.uid,
         conferidoEm: serverTimestamp(),
+        atualizadoEm: serverTimestamp(),
       });
       registrarHistorico(ctx, { acao: 'conferiu', entidade: 'prazo', entidadeId: prazo.id, descricao: `${prazo.tipo || 'Prazo'} · fatal ${prazo.dataFatal}`, cadastroId: prazo.cadastroId || '' });
       toast('Prazo conferido e registrado.');
     }
     if (acao === 'concluir') {
-      await updateDoc(ref, { status: 'concluido' });
+      await updateDoc(ref, { status: 'concluido', atualizadoEm: serverTimestamp() });
       registrarHistorico(ctx, { acao: 'concluiu', entidade: 'prazo', entidadeId: prazo.id, descricao: prazo.tipo || '', cadastroId: prazo.cadastroId || '' });
       toast('Prazo concluído.');
     }

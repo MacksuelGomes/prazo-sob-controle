@@ -189,6 +189,9 @@ export function abrirFormulario({ titulo, campos, textoSalvar = 'Salvar', aoSalv
           )
           .join('');
         controle = `<select id="${id}" name="${campo.nome}">${opcoes}</select>`;
+      } else if (campo.tipo === 'arquivo') {
+        controle = `<input id="${id}" name="${campo.nome}" type="file"
+          ${campo.aceitar ? `accept="${esc(campo.aceitar)}"` : ''}>`;
       } else if (campo.tipo === 'textarea') {
         controle = `<textarea id="${id}" name="${campo.nome}" rows="${campo.linhas || 4}" placeholder="${esc(campo.placeholder || '')}">${esc(valor)}</textarea>`;
       } else {
@@ -226,7 +229,10 @@ export function abrirFormulario({ titulo, campos, textoSalvar = 'Salvar', aoSalv
     const valores = {};
     for (const campo of campos) {
       const el = form.elements[campo.nome];
-      let valor = el ? el.value : '';
+      // Campo de arquivo devolve o File (ou null), não texto.
+      let valor = campo.tipo === 'arquivo'
+        ? (el?.files?.[0] || null)
+        : el ? el.value : '';
       if (typeof valor === 'string') valor = valor.trim();
       if (campo.obrigatorio && !valor) {
         erroEl.textContent = `Preencha: ${campo.rotulo}.`;
@@ -336,4 +342,35 @@ export function registrarHistorico(ctx, { acao, entidade, entidadeId = '', descr
     cadastroId: cadastroId || '',
     criadoEm: serverTimestamp(),
   }).catch((erro) => console.warn('Histórico não registrado:', erro));
+}
+
+// ---------- Arquivo e CSV ----------
+
+export function fmtTamanho(bytes) {
+  const numero = Number(bytes);
+  if (!Number.isFinite(numero) || numero < 0) return '';
+  if (numero < 1024) return `${numero} B`;
+  if (numero < 1024 * 1024) return `${(numero / 1024).toFixed(0)} KB`;
+  return `${(numero / (1024 * 1024)).toFixed(1).replace('.', ',')} MB`;
+}
+
+function celulaCSV(valor) {
+  const texto = String(valor ?? '');
+  return /[";\n]/.test(texto) ? `"${texto.replaceAll('"', '""')}"` : texto;
+}
+
+// Baixa uma planilha CSV (separador ;, abre direto no Excel/Sheets pt-BR).
+export function baixarCSV(nomeArquivo, cabecalho, linhas) {
+  const conteudo = [cabecalho, ...linhas]
+    .map((linha) => linha.map(celulaCSV).join(';'))
+    .join('\r\n');
+  const blob = new Blob([`﻿${conteudo}`], { type: 'text/csv;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = nomeArquivo;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

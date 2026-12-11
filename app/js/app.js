@@ -34,6 +34,14 @@ import { montarEquipe } from './equipe.js';
 import { montarImportacao } from './importacao.js';
 import { montarHistorico, montarAlertas } from './historico.js';
 import { montarCompleto, MODULOS_COMPLETO } from './completo.js';
+import { montarFinanceiro } from './financeiro.js';
+import { montarRelatorios } from './relatorios.js';
+import {
+  conviteDaUrl,
+  limparConviteDaUrl,
+  detalhesDoConvite,
+  aceitarConvite,
+} from './convite.js';
 import { montarConfiguracoes } from './configuracoes.js';
 import { esc, fecharModal } from './ui.js';
 
@@ -42,6 +50,7 @@ const $ = (id) => document.getElementById(id);
 const telas = {
   carregando: $('tela-carregando'),
   acesso: $('tela-acesso'),
+  convite: $('tela-convite'),
   empresa: $('tela-empresa'),
   app: $('tela-app'),
 };
@@ -73,6 +82,8 @@ function definicaoModulos() {
     { chave: 'importacao', rotulo: 'Importação', montar: montarImportacao, grupo: 'Gestão' },
     { chave: 'historico', rotulo: 'Histórico', montar: montarHistorico, grupo: 'Gestão' },
     { chave: 'alertas', rotulo: 'Alertas', montar: montarAlertas, grupo: 'Gestão' },
+    { chave: 'financeiro', rotulo: 'Financeiro', montar: montarFinanceiro, completo: true, grupo: 'Completo' },
+    { chave: 'relatorios', rotulo: 'Relatórios', montar: montarRelatorios, completo: true, grupo: 'Completo' },
     ...Object.entries(MODULOS_COMPLETO).map(([chave, modulo]) => ({
       chave,
       rotulo: modulo.titulo,
@@ -394,6 +405,54 @@ $('form-empresa').addEventListener('submit', async (evento) => {
 $('botao-sair-empresa').addEventListener('click', () => sair());
 $('botao-sair-app').addEventListener('click', () => sair());
 
+// ---------- Aceitar convite ----------
+
+let conviteAtual = conviteDaUrl();
+
+async function mostrarAceiteConvite() {
+  $('convite-nome').value = usuarioAtual?.displayName || '';
+  mostrarErro('erro-convite', '');
+  mostrarTela('convite');
+  // Nome da empresa/papel podem não ser legíveis antes do aceite
+  // (regras atuais); nesse caso fica o texto genérico.
+  const { nomeEmpresa } = await detalhesDoConvite(conviteAtual);
+  const papel = rotuloPapel(conviteAtual.papel);
+  $('convite-descricao').textContent = nomeEmpresa
+    ? `Você foi convidado para entrar em ${nomeEmpresa} como ${papel}. ` +
+      'Ao aceitar, você passa a ver cadastros, prazos e pautas dessa empresa.'
+    : `Você foi convidado para entrar numa empresa no Prazo sob Controle como ${papel}. ` +
+      'Ao aceitar, você passa a ver cadastros, prazos e pautas dessa empresa.';
+}
+
+$('form-convite').addEventListener('submit', async (evento) => {
+  evento.preventDefault();
+  if (!usuarioAtual || !conviteAtual) return;
+  const form = evento.target;
+  mostrarErro('erro-convite', '');
+  travarFormulario(form, true);
+  try {
+    await aceitarConvite(usuarioAtual, conviteAtual, {
+      nomeUsuario: $('convite-nome').value.trim(),
+    });
+    conviteAtual = null;
+    await rotear(usuarioAtual);
+  } catch (erro) {
+    console.error(erro);
+    mostrarErro('erro-convite', erro?.message || 'Não foi possível aceitar o convite. Tente de novo.');
+  } finally {
+    travarFormulario(form, false);
+  }
+});
+
+$('botao-criar-empresa-convite').addEventListener('click', () => {
+  conviteAtual = null;
+  limparConviteDaUrl();
+  $('empresa-usuario-nome').value = usuarioAtual?.displayName || '';
+  mostrarTela('empresa');
+});
+
+$('botao-sair-convite').addEventListener('click', () => sair());
+
 // ---------- Roteamento por estado de autenticação ----------
 
 async function rotear(usuario) {
@@ -402,6 +461,8 @@ async function rotear(usuario) {
   if (!usuario) {
     perfilAtual = null;
     empresaAtual = null;
+    conviteAtual = conviteDaUrl();
+    $('aviso-convite').hidden = !conviteAtual;
     if (desmontarModulo) {
       try { desmontarModulo(); } catch (erro) { console.warn(erro); }
       desmontarModulo = null;
@@ -419,9 +480,19 @@ async function rotear(usuario) {
   }
 
   if (!perfilAtual || !perfilAtual.empresaId) {
+    if (conviteAtual) {
+      await mostrarAceiteConvite();
+      return;
+    }
     $('empresa-usuario-nome').value = usuario.displayName || '';
     mostrarTela('empresa');
     return;
+  }
+
+  // Já tem empresa: convite no link não troca o ambiente sozinho.
+  if (conviteAtual) {
+    conviteAtual = null;
+    limparConviteDaUrl();
   }
 
   await abrirApp();

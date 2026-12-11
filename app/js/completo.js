@@ -1,29 +1,10 @@
-// Telas do plano Completo — explicação honesta, sem funcionalidade fingida.
-// Enquanto o módulo não existe, a tela descreve o que ele fará.
+// Telas do plano Completo ainda sem funcionalidade — explicação honesta.
+// Financeiro e Relatórios já são módulos reais (financeiro.js/relatorios.js),
+// liberados no beta; aqui restam Portal do cliente e IA de triagem.
 
 import { esc, badge, cabecalhoModulo } from './ui.js';
 
 export const MODULOS_COMPLETO = {
-  financeiro: {
-    titulo: 'Financeiro',
-    apoio: 'Honorários, mensalidades e cobranças ligados aos cadastros.',
-    itens: [
-      'Contas a receber por cliente/cadastro, com vencimento e baixa',
-      'Régua de cobrança por atraso, com rascunho de mensagem para revisão',
-      'Honorários parcelados e êxito, com alerta de parcela vencendo',
-      'Visão do mês: previsto, recebido e em atraso',
-    ],
-  },
-  relatorios: {
-    titulo: 'Relatórios',
-    apoio: 'Números da operação para decidir sem achismo.',
-    itens: [
-      'Prazos por responsável, status e período',
-      'Cadastros parados e sem próximo ato',
-      'Produtividade da equipe: lançados, conferidos e concluídos',
-      'Exportação em planilha para reunião e prestação de contas',
-    ],
-  },
   portal: {
     titulo: 'Portal do cliente',
     apoio: 'Seu cliente acompanha sem precisar ligar para o escritório.',

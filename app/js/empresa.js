@@ -12,7 +12,7 @@ import {
   collection,
   query,
   where,
-  writeBatch,
+  setDoc,
   serverTimestamp,
 } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 import { db } from './firebase-config.js';
@@ -53,14 +53,14 @@ export async function buscarEmpresa(empresaId) {
   return snap.exists() ? { id: empresaId, ...snap.data() } : null;
 }
 
-// Cria a empresa e o perfil do dono numa escrita só (batch):
-// ou grava os dois documentos, ou nenhum.
+// Cria a empresa e depois o perfil do dono, em sequência: assim as
+// regras de segurança conseguem validar que o dono é dono da empresa
+// recém-criada (num batch, a empresa ainda não existe para as regras).
 export async function criarEmpresa(usuario, { nomeEmpresa, segmento, nomeUsuario }) {
   const empresaRef = doc(collection(db, 'empresas'));
   const usuarioRef = doc(db, 'usuarios', usuario.uid);
 
-  const lote = writeBatch(db);
-  lote.set(empresaRef, {
+  await setDoc(empresaRef, {
     nome: nomeEmpresa,
     segmento,
     plano: 'essencial',
@@ -68,7 +68,7 @@ export async function criarEmpresa(usuario, { nomeEmpresa, segmento, nomeUsuario
     donoUid: usuario.uid,
     criadoEm: serverTimestamp(),
   });
-  lote.set(usuarioRef, {
+  await setDoc(usuarioRef, {
     nome: nomeUsuario || usuario.displayName || '',
     email: usuario.email || '',
     empresaId: empresaRef.id,
@@ -76,7 +76,6 @@ export async function criarEmpresa(usuario, { nomeEmpresa, segmento, nomeUsuario
     ativo: true,
     criadoEm: serverTimestamp(),
   });
-  await lote.commit();
 
   return empresaRef.id;
 }

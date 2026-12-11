@@ -48,6 +48,11 @@
         </div>
         <div class="bloco bloco-estreito acesso-formulario">
         <p class="apoio">Entre para ver o painel da sua empresa.</p>
+        <p class="aviso aviso-convite" id="aviso-convite" hidden>
+          <strong>Você tem um convite.</strong>
+          Entre ou crie a conta com o e-mail convidado para aceitar a
+          entrada na empresa.
+        </p>
 
         <div class="abas" role="tablist">
           <button id="aba-login" class="aba ativa" type="button">Entrar</button>
@@ -79,6 +84,29 @@
 
         <p id="erro-acesso" class="erro" role="alert" hidden></p>
         </div>
+      </div>
+    </section>
+
+    <!-- Aceitar convite para entrar numa empresa -->
+    <section id="tela-convite" class="tela" hidden>
+      <div class="bloco bloco-estreito">
+        <h1>Você foi convidado</h1>
+        <p class="apoio" id="convite-descricao">
+          Você recebeu um convite para entrar no ambiente de uma empresa
+          no Prazo sob Controle.
+        </p>
+
+        <form id="form-convite" novalidate>
+          <label for="convite-nome">Seu nome</label>
+          <input id="convite-nome" type="text" autocomplete="name" required>
+          <button class="botao botao-primario" type="submit">Aceitar convite e entrar</button>
+        </form>
+
+        <p id="erro-convite" class="erro" role="alert" hidden></p>
+        <button id="botao-criar-empresa-convite" class="botao-texto" type="button">
+          Prefiro criar a minha própria empresa
+        </button>
+        <button id="botao-sair-convite" class="botao-texto" type="button">Sair</button>
       </div>
     </section>
 

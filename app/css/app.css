@@ -1191,3 +1191,63 @@ body.menu-aberto { overflow: hidden; }
   .definicoes { grid-template-columns: 1fr; gap: var(--s4); }
   .aba { padding: var(--s3); }
 }
+
+/* ---------- Convite, financeiro e relatórios ---------- */
+
+.aviso-convite { margin: 0 0 var(--s5); }
+
+.convite-link {
+  display: flex;
+  gap: var(--s2);
+  margin-top: var(--s2);
+  max-width: 560px;
+}
+.convite-link input {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--t-sm);
+  font-family: var(--font-mono);
+  color: var(--muted);
+  background: var(--bg-soft);
+}
+.convite-link .botao-mini { flex: none; align-self: center; }
+
+input[type="file"] {
+  padding: var(--s2);
+  background: var(--bg-soft);
+  font-size: var(--t-sm);
+}
+
+.relatorio-grade {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 var(--s8);
+}
+.relatorio-grade .subtitulo { margin-top: var(--s8); }
+
+.tabela-rolavel { overflow-x: auto; }
+.tabela-simples {
+  width: 100%;
+  border-collapse: collapse;
+  border-top: var(--border);
+  font-size: var(--t-sm);
+}
+.tabela-simples th,
+.tabela-simples td {
+  text-align: left;
+  padding: var(--s2) var(--s3);
+  border-bottom: var(--border);
+}
+.tabela-simples th {
+  font-size: var(--t-xs);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.tabela-simples .num { text-align: right; font-variant-numeric: tabular-nums; }
+
+@media (max-width: 860px) {
+  .relatorio-grade { grid-template-columns: 1fr; }
+  .convite-link { flex-direction: column; align-items: stretch; }
+  .convite-link .botao-mini { align-self: flex-start; }
+}

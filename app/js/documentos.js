@@ -1,16 +1,24 @@
-// Módulo Documentos — validade e alerta de vencimento.
+// Módulo Documentos — validade, alerta de vencimento e arquivo anexo.
 // Coleção: empresas/{empresaId}/documentos
-// Sem upload ainda (Storage entra depois); arquivoUrl é link opcional.
+// Upload no Firebase Storage: empresas/{empresaId}/documentos/{docId}/{arquivo}
+// (requer Storage ativado no console + regras; erro é mostrado, nunca fingido).
+// arquivoUrl também aceita link externo (Drive etc.).
 
 import {
   doc,
-  addDoc,
+  setDoc,
   updateDoc,
   deleteDoc,
   onSnapshot,
   serverTimestamp,
 } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
-import { db } from './firebase-config.js';
+import {
+  ref as refStorage,
+  uploadBytes,
+  getDownloadURL,
+  deleteObject,
+} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-storage.js';
+import { db, storage } from './firebase-config.js';
 import { rotuloCadastro } from './empresa.js';
 import {
   colecaoEmpresa,
@@ -28,6 +36,7 @@ import {
   cabecalhoModulo,
   cabecalhoEmbutido,
   registrarHistorico,
+  fmtTamanho,
 } from './ui.js';
 
 function classeValidade(documento) {
@@ -36,6 +45,44 @@ function classeValidade(documento) {
   if (dias < 0) return 'urgencia-vencido';
   if (dias <= 30) return 'urgencia-proximo';
   return 'urgencia-ok';
+}
+
+// Sobe o arquivo e devolve { arquivoUrl, arquivoNome, arquivoTamanho,
+// arquivoCaminho }. Falha vira Error com mensagem clara — em especial
+// quando o Storage ainda não foi ativado no console do Firebase.
+async function enviarArquivo(empresaId, documentoId, arquivo) {
+  if (!storage) {
+    throw new Error('Firebase Storage não configurado neste app. Salve sem arquivo ou cole um link.');
+  }
+  const nomeSeguro = arquivo.name.replace(/[^\w.\- ]+/g, '_');
+  const caminho = `empresas/${empresaId}/documentos/${documentoId}/${nomeSeguro}`;
+  try {
+    const referencia = refStorage(storage, caminho);
+    await uploadBytes(referencia, arquivo, { contentType: arquivo.type || undefined });
+    const arquivoUrl = await getDownloadURL(referencia);
+    return {
+      arquivoUrl,
+      arquivoNome: arquivo.name,
+      arquivoTamanho: arquivo.size,
+      arquivoCaminho: caminho,
+    };
+  } catch (erro) {
+    console.error(erro);
+    const codigo = erro?.code || '';
+    if (codigo.includes('unauthorized') || codigo.includes('unauthenticated')) {
+      throw new Error(
+        'Upload recusado pelas regras do Storage. Ative o Storage no console do Firebase ' +
+        'e publique as regras (ver README). O documento não foi salvo com arquivo.'
+      );
+    }
+    if (codigo.includes('unknown') || codigo.includes('retry') || codigo.includes('canceled')) {
+      throw new Error(
+        'Upload não concluído — o Firebase Storage pode ainda não estar ativado neste projeto ' +
+        '(console do Firebase → Storage → Começar). Salve sem arquivo ou cole um link por enquanto.'
+      );
+    }
+    throw new Error('Não foi possível enviar o arquivo. Tente de novo ou salve sem arquivo.');
+  }
 }
 
 export function montarDocumentos(container, ctx, params = {}) {
@@ -96,7 +143,7 @@ export function montarDocumentos(container, ctx, params = {}) {
               ${documento.cadastroId ? `<span>${esc(rotulos.singular)}: ${esc(tituloCadastro(documento.cadastroId))}</span>` : ''}
               <span>Responsável: ${esc(nomeMembro(ctx.membros, documento.responsavelUid))}</span>
             </p>
-            ${documento.arquivoUrl ? `<p class="item-meta"><a href="${esc(documento.arquivoUrl)}" target="_blank" rel="noopener">Abrir arquivo</a></p>` : ''}
+            ${documento.arquivoUrl ? `<p class="item-meta"><a href="${esc(documento.arquivoUrl)}" target="_blank" rel="noopener">Abrir arquivo${documento.arquivoNome ? `: ${esc(documento.arquivoNome)}` : ''}</a>${documento.arquivoTamanho ? `<span>${esc(fmtTamanho(documento.arquivoTamanho))}</span>` : ''}</p>` : ''}
           </div>
           ${ctx.podeEscrever ? `
           <div class="item-acoes">
@@ -126,23 +173,44 @@ export function montarDocumentos(container, ctx, params = {}) {
         { nome: 'responsavelUid', rotulo: 'Responsável', tipo: 'select',
           valor: documento?.responsavelUid || ctx.perfil.uid,
           opcoes: opcoesResponsavel(ctx.membros) },
-        { nome: 'arquivoUrl', rotulo: 'Link do arquivo (opcional)', tipo: 'url',
-          valor: documento?.arquivoUrl, placeholder: 'https://…',
-          dica: 'Upload direto entra depois; por enquanto, cole o link do Drive.' },
+        { nome: 'arquivo', rotulo: documento?.arquivoNome
+            ? `Trocar arquivo (atual: ${documento.arquivoNome})`
+            : 'Arquivo anexo (opcional)',
+          tipo: 'arquivo',
+          dica: 'Sobe para o ambiente da empresa no Firebase Storage.' },
+        { nome: 'arquivoUrl', rotulo: 'Ou link do arquivo (opcional)', tipo: 'url',
+          valor: documento?.arquivoCaminho ? '' : documento?.arquivoUrl, placeholder: 'https://…',
+          dica: 'Link do Drive etc. Se anexar arquivo, o anexo manda.' },
       ],
       aoSalvar: async (valores) => {
+        const { arquivo, ...campos } = valores;
+        const documentoId = documento?.id || doc(colecaoEmpresa(ctx.empresaId, 'documentos')).id;
+        let dadosArquivo = {};
+        if (arquivo) {
+          // Upload primeiro: se falhar, nada é salvo fingindo sucesso.
+          dadosArquivo = await enviarArquivo(ctx.empresaId, documentoId, arquivo);
+        } else if (documento?.arquivoCaminho && !campos.arquivoUrl) {
+          // Sem arquivo novo e sem link: mantém o anexo atual.
+          dadosArquivo = {
+            arquivoUrl: documento.arquivoUrl || '',
+            arquivoNome: documento.arquivoNome || '',
+            arquivoTamanho: documento.arquivoTamanho || 0,
+            arquivoCaminho: documento.arquivoCaminho,
+          };
+        }
+        const dados = { ...campos, ...dadosArquivo, atualizadoEm: serverTimestamp() };
         if (documento) {
-          await updateDoc(doc(db, 'empresas', ctx.empresaId, 'documentos', documento.id), valores);
+          await updateDoc(doc(db, 'empresas', ctx.empresaId, 'documentos', documento.id), dados);
           registrarHistorico(ctx, { acao: 'atualizou', entidade: 'documento', entidadeId: documento.id, descricao: valores.nome, cadastroId: valores.cadastroId || '' });
-          toast('Documento atualizado.');
+          toast(arquivo ? 'Documento atualizado com o arquivo.' : 'Documento atualizado.');
         } else {
-          const ref = await addDoc(colecaoEmpresa(ctx.empresaId, 'documentos'), {
-            ...valores,
+          await setDoc(doc(db, 'empresas', ctx.empresaId, 'documentos', documentoId), {
+            ...dados,
             criadoEm: serverTimestamp(),
             criadoPor: ctx.perfil.uid,
           });
-          registrarHistorico(ctx, { acao: 'criou', entidade: 'documento', entidadeId: ref.id, descricao: valores.nome, cadastroId: valores.cadastroId || '' });
-          toast('Documento cadastrado.');
+          registrarHistorico(ctx, { acao: 'criou', entidade: 'documento', entidadeId: documentoId, descricao: valores.nome, cadastroId: valores.cadastroId || '' });
+          toast(arquivo ? 'Documento cadastrado com o arquivo.' : 'Documento cadastrado.');
         }
       },
     });
@@ -168,6 +236,11 @@ export function montarDocumentos(container, ctx, params = {}) {
       });
       if (!ok) return;
       await deleteDoc(doc(db, 'empresas', ctx.empresaId, 'documentos', documento.id));
+      if (documento.arquivoCaminho && storage) {
+        // Best-effort: o registro já saiu; arquivo órfão não bloqueia.
+        deleteObject(refStorage(storage, documento.arquivoCaminho))
+          .catch((erro) => console.warn('Arquivo não removido do Storage:', erro?.code));
+      }
       registrarHistorico(ctx, { acao: 'excluiu', entidade: 'documento', entidadeId: documento.id, descricao: documento.nome || '', cadastroId: documento.cadastroId || '' });
       toast('Documento excluído.');
     }

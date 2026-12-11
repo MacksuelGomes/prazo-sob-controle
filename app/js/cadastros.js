@@ -122,6 +122,7 @@ export function montarCadastros(container, ctx, params = {}) {
           // Compatibilidade: listas e buscas antigas leem `partes`.
           dados.partes = [valores.cliente, valores.parteContraria].filter(Boolean).join(' x ');
         }
+        dados.atualizadoEm = serverTimestamp();
         if (item) {
           await updateDoc(doc(db, 'empresas', ctx.empresaId, 'cadastros', item.id), dados);
           registrarHistorico(ctx, { acao: 'atualizou', entidade: 'cadastro', entidadeId: item.id, descricao: dados.titulo, cadastroId: item.id });

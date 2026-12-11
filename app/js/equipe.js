@@ -1,7 +1,8 @@
 // Módulo Equipe — membros, papéis e convites.
 // Membros: usuarios onde empresaId == empresa atual.
-// Convites: empresas/{empresaId}/convites (aceite entra na próxima etapa;
-// nenhum e-mail é enviado por aqui).
+// Convites: empresas/{empresaId}/convites, com link copiável de aceite
+// (#convite=empresaId/conviteId). Nenhum e-mail é enviado por aqui:
+// quem convida manda o link pelo canal que quiser.
 
 import {
   doc,
@@ -16,6 +17,7 @@ import {
 } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 import { db } from './firebase-config.js';
 import { PAPEIS, rotuloPapel } from './empresa.js';
+import { linkDoConvite } from './convite.js';
 import {
   colecaoEmpresa,
   esc,
@@ -43,9 +45,9 @@ export function montarEquipe(container, ctx) {
     <div id="equipe-lista"><p class="carregando">Carregando…</p></div>
     <h2 class="subtitulo">Convites pendentes</h2>
     <p class="apoio">
-      O convite fica registrado aqui. A pessoa cria a conta com o mesmo e-mail
-      convidado e o aceite automático entra na próxima etapa — nenhum e-mail
-      é enviado pelo sistema por enquanto, avise a pessoa do seu jeito.
+      Copie o link do convite e envie para a pessoa (WhatsApp, e-mail, do seu
+      jeito — o sistema não envia e-mail). Ela abre o link, entra ou cria a
+      conta com o e-mail convidado e aceita a entrada na empresa.
     </p>
     <div id="convites-lista"></div>`;
 
@@ -114,6 +116,11 @@ export function montarEquipe(container, ctx) {
           <div class="item-corpo">
             <p class="item-titulo">${esc(convite.email)}</p>
             <p class="item-meta"><span>Papel ao entrar: ${esc(rotuloPapel(convite.papel))}</span></p>
+            <div class="convite-link">
+              <input type="text" readonly value="${esc(linkDoConvite(ctx.empresaId, convite))}"
+                aria-label="Link do convite para ${esc(convite.email)}" data-link-convite>
+              <button type="button" class="botao-mini" data-acao="copiar-link">Copiar link</button>
+            </div>
           </div>
           ${podeGerenciar ? `
           <div class="item-acoes">
@@ -153,7 +160,7 @@ export function montarEquipe(container, ctx) {
           criadoPor: ctx.perfil.uid,
         });
         registrarHistorico(ctx, { acao: 'convidou', entidade: 'convite', descricao: `${email} · ${rotuloPapel(valores.papel)}` });
-        toast('Convite registrado. Avise a pessoa para criar a conta com esse e-mail.');
+        toast('Convite registrado. Copie o link na lista e envie para a pessoa.');
       },
     });
   }
@@ -182,6 +189,19 @@ export function montarEquipe(container, ctx) {
       await updateDoc(doc(db, 'usuarios', uid), { ativo: !desativar });
       registrarHistorico(ctx, { acao: desativar ? 'desativou' : 'reativou', entidade: 'usuario', entidadeId: uid, descricao: membro.nome || membro.email || '' });
       toast(desativar ? 'Membro desativado.' : 'Membro reativado.');
+    }
+    if (acao === 'copiar-link') {
+      const campo = botao.closest('.item')?.querySelector('[data-link-convite]');
+      if (!campo) return;
+      campo.select();
+      try {
+        await navigator.clipboard.writeText(campo.value);
+        toast('Link do convite copiado.');
+      } catch {
+        document.execCommand?.('copy');
+        toast('Link selecionado — copie e envie para a pessoa.');
+      }
+      return;
     }
     if (acao === 'cancelar-convite') {
       const id = botao.closest('.item')?.dataset.id;

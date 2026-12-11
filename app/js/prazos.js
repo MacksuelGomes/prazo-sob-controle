@@ -11,6 +11,7 @@ import {
 } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 import { db } from './firebase-config.js';
 import { rotuloCadastro } from './empresa.js';
+import { REGRAS_CALCULO, calcularPrazo, descreverOrigemCalculo } from './prazo-calculo.js';
 import {
   colecaoEmpresa,
   esc,
@@ -57,7 +58,7 @@ export function montarPrazos(container, ctx, params = {}) {
       ? cabecalhoEmbutido({ titulo: 'Prazos', rotuloNovo: 'Novo prazo', podeEscrever: ctx.podeEscrever })
       : cabecalhoModulo({
           titulo: 'Prazos',
-          apoio: 'Data fatal definida e conferida por gente. O sistema cuida da margem interna e do alerta.',
+          apoio: 'Data fatal definida e conferida por gente, com calculadora de dias úteis para sugerir. O sistema cuida da margem interna e do alerta.',
           rotuloNovo: 'Novo prazo',
           podeEscrever: ctx.podeEscrever,
         })}
@@ -121,6 +122,7 @@ export function montarPrazos(container, ctx, params = {}) {
               ${conferido}
             </p>
             ${prazo.observacao ? `<p class="item-meta">${esc(prazo.observacao)}</p>` : ''}
+            ${prazo.origemCalculo ? `<p class="item-meta item-origem-calculo" title="Origem do cálculo da data fatal. Sugestão do sistema, conferência humana obrigatória.">${esc(descreverOrigemCalculo(prazo.origemCalculo))}</p>` : ''}
           </div>
           ${ctx.podeEscrever ? `
           <div class="item-acoes">
@@ -136,7 +138,13 @@ export function montarPrazos(container, ctx, params = {}) {
 
   function abrirForm(prazo = null, prefill = {}) {
     const base = prazo || prefill;
-    abrirFormulario({
+    const origemBase = base.origemCalculo || {};
+    // Origem aplicada pela calculadora nesta abertura do formulário.
+    // Só é gravada se a data fatal salva for a sugerida; se a pessoa
+    // ajustar a data na mão, o prazo volta a ser "manual" (origem null).
+    let origemAplicada = prazo?.origemCalculo || null;
+    let dataSugerida = prazo?.origemCalculo ? prazo.dataFatal : '';
+    const fundo = abrirFormulario({
       titulo: prazo ? 'Editar prazo' : 'Novo prazo',
       textoSalvar: prazo ? 'Salvar alterações' : 'Lançar prazo',
       campos: [
@@ -148,9 +156,16 @@ export function montarPrazos(container, ctx, params = {}) {
             { valor: '', rotulo: `Sem ${rotulos.singular} ligado` },
             ...cadastros.map((c) => ({ valor: c.id, rotulo: c.titulo || c.identificador || c.id })),
           ] },
+        { nome: 'calcDataBase', rotulo: 'Calculadora (opcional) — data da disponibilização/publicação',
+          tipo: 'date', valor: base.calcDataBase || origemBase.dataBase || '' },
+        { nome: 'calcDias', rotulo: 'Quantidade de dias do prazo', tipo: 'number',
+          valor: origemBase.dias ?? '', min: 1, passo: 1, placeholder: 'Ex.: 15' },
+        { nome: 'calcRegra', rotulo: 'Regra de contagem', tipo: 'select',
+          valor: origemBase.regra || 'uteis',
+          opcoes: Object.entries(REGRAS_CALCULO).map(([valor, rotulo]) => ({ valor, rotulo })) },
         { nome: 'dataFatal', rotulo: 'Data fatal', tipo: 'date', valor: base.dataFatal,
           obrigatorio: true,
-          dica: 'Definida e conferida pelo responsável técnico. O sistema não calcula prazo.' },
+          dica: 'Definida e conferida pelo responsável técnico. A calculadora acima só sugere.' },
         { nome: 'margemInternaDias', rotulo: 'Margem interna (dias antes)', tipo: 'number',
           valor: base.margemInternaDias ?? 3, min: 0, passo: 1 },
         { nome: 'responsavelUid', rotulo: 'Responsável', tipo: 'select',
@@ -162,11 +177,13 @@ export function montarPrazos(container, ctx, params = {}) {
           valor: base.observacao },
       ],
       aoSalvar: async (valores) => {
+        const { calcDataBase, calcDias, calcRegra, ...campos } = valores;
         const margem = Math.max(0, parseInt(valores.margemInternaDias, 10) || 0);
         const dados = {
-          ...valores,
+          ...campos,
           margemInternaDias: margem,
           dataInterna: somarDias(valores.dataFatal, -margem),
+          origemCalculo: origemAplicada && valores.dataFatal === dataSugerida ? origemAplicada : null,
           atualizadoEm: serverTimestamp(),
         };
         if (dados.status === 'conferido' && !prazo?.conferidoPor) {
@@ -189,6 +206,53 @@ export function montarPrazos(container, ctx, params = {}) {
         }
       },
     });
+
+    // Bloco da calculadora, injetado logo após a regra de contagem:
+    // sugestão ao vivo + botão para aplicar como data fatal.
+    const form = fundo.querySelector('#form-modal');
+    const bloco = document.createElement('div');
+    bloco.className = 'calculadora-prazo';
+    bloco.innerHTML = `
+      <p class="calculadora-resultado" aria-live="polite">Preencha a data e a quantidade de dias para ver a data fatal sugerida.</p>
+      <button type="button" class="botao-mini botao-mini-destaque" data-calc-usar disabled>Usar como vencimento fatal</button>
+      <p class="dica">Sugestão apenas: exclui o dia inicial, pula fins de semana e feriados nacionais
+        (e os feriados/suspensões cadastrados em Configurações, como recesso forense).
+        Se a data informada for a de disponibilização no DJe, lembre que a publicação é o
+        próximo dia útil. <strong>Conferência humana obrigatória.</strong></p>`;
+    form.elements.calcRegra.after(bloco);
+
+    const resultadoEl = bloco.querySelector('.calculadora-resultado');
+    const botaoUsar = bloco.querySelector('[data-calc-usar]');
+    let sugestaoAtual = null;
+
+    function atualizarSugestao() {
+      sugestaoAtual = calcularPrazo({
+        dataBase: form.elements.calcDataBase.value,
+        dias: form.elements.calcDias.value,
+        regra: form.elements.calcRegra.value,
+        feriadosExtras: ctx.empresa.feriadosExtras || [],
+      });
+      botaoUsar.disabled = !sugestaoAtual;
+      resultadoEl.textContent = sugestaoAtual
+        ? `Data fatal sugerida: ${fmtData(sugestaoAtual.dataFatal)}${sugestaoAtual.prorrogado ? ' (vencimento prorrogado para o próximo dia útil)' : ''}.`
+        : 'Preencha a data e a quantidade de dias para ver a data fatal sugerida.';
+    }
+    for (const nome of ['calcDataBase', 'calcDias', 'calcRegra']) {
+      form.elements[nome].addEventListener('input', atualizarSugestao);
+      form.elements[nome].addEventListener('change', atualizarSugestao);
+    }
+    botaoUsar.addEventListener('click', () => {
+      if (!sugestaoAtual) return;
+      form.elements.dataFatal.value = sugestaoAtual.dataFatal;
+      dataSugerida = sugestaoAtual.dataFatal;
+      origemAplicada = {
+        dataBase: form.elements.calcDataBase.value,
+        dias: Math.trunc(Number(form.elements.calcDias.value)),
+        regra: form.elements.calcRegra.value,
+      };
+      toast('Data fatal preenchida pela calculadora. Confira antes de salvar.');
+    });
+    atualizarSugestao();
   }
 
   container.querySelector('#prazos-filtro').addEventListener('change', (evento) => {

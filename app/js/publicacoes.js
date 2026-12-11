@@ -203,6 +203,7 @@ export function montarPublicacoes(container, ctx, params = {}) {
           tipo: `Prazo — ${TIPOS_ATO[pub.tipoAto] || 'publicação'}`,
           observacao: resumir(pub.texto, 240),
           cadastroId: pub.cadastroId || '',
+          calcDataBase: pub.dataDisponibilizacao || '',
         },
         aoSalvar: async (prazoId) => {
           await updateDoc(ref, {

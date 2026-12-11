@@ -790,6 +790,38 @@ body.menu-aberto { overflow: hidden; }
 .config-plano { margin: var(--s2) 0 0; font-size: var(--t-lg); }
 .config-sair { margin-top: var(--s10); border-top: var(--border); padding-top: var(--s6); }
 
+/* ---------- Calculadora de prazo (dias úteis) ---------- */
+
+.calculadora-prazo {
+  border: var(--border);
+  border-left: 4px solid var(--gold);
+  border-radius: var(--radius-sm);
+  background: var(--bg-gold);
+  padding: var(--s4);
+  margin-top: var(--s3);
+}
+.calculadora-resultado { margin: 0 0 var(--s3); font-weight: 700; color: var(--navy); }
+.calculadora-prazo .botao-mini:disabled { opacity: 0.45; cursor: not-allowed; }
+.calculadora-prazo .dica { margin-top: var(--s3); }
+.item-origem-calculo { color: var(--gold-dark); }
+
+/* ---------- Feriados da empresa (Configurações) ---------- */
+
+.lista-feriados { list-style: none; margin: var(--s3) 0; padding: 0; border-top: var(--border); }
+.lista-feriados li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--s3);
+  padding: var(--s2) 0;
+  border-bottom: var(--border);
+  font-size: var(--t-sm);
+}
+.feriado-adicionar { display: flex; gap: var(--s2); margin-top: var(--s3); flex-wrap: wrap; }
+.feriado-adicionar input[type="date"] { width: auto; flex: none; }
+.feriado-adicionar input[type="text"] { flex: 1; min-width: 180px; width: auto; }
+.feriado-adicionar .botao-mini { align-self: center; }
+
 .aviso-ia { margin-bottom: var(--s6); }
 .lista-simples { line-height: 1.75; padding-left: var(--s5); margin: var(--s2) 0; }
 .lista-completa li { margin-bottom: var(--s2); }

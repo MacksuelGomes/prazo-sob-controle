@@ -77,8 +77,11 @@ contrária, tribunal, vara, classe, assunto, fase, distribuição, valor
 da causa — lista com busca, filtro por fase e ordenação por próximo
 prazo, e ficha do cadastro com abas internas estilo Projuris: Resumo,
 Prazos, Pautas, Publicações, Documentos e Histórico filtrados pelo
-cadastro), Prazos (margem interna, conferir registrado),
-Pautas (checklist de preparo), Publicações (só jurídico; triagem vira
+cadastro), Prazos (margem interna, conferir registrado e calculadora de
+dias úteis CPC/CLT — feriados nacionais fixos e móveis, sugestão com
+conferência humana obrigatória, origem do cálculo gravada no prazo;
+feriados locais/recesso em Configurações, campo `feriadosExtras` da
+empresa), Pautas (checklist de preparo), Publicações (só jurídico; triagem vira
 prazo/pauta/ciência), Documentos (validade), Calendário mensal, Equipe
 (papéis e convites com link copiável e aceite pelo link),
 Importação CSV (cadastros e prazos, com prévia e linhas puladas),

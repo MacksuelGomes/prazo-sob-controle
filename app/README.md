@@ -1,7 +1,8 @@
 # Prazo sob Controle — app (MVP)
 
 Front-end do sistema SaaS multiempresa, em HTML + JavaScript vanilla
-(ES6 Modules) + Firebase (Auth e Firestore via CDN). Sem build, sem npm:
+(ES6 Modules) + Firebase (Auth e Firestore via CDN) e Supabase Storage
+(guarda dos arquivos anexos, via fetch). Sem build, sem npm:
 são arquivos estáticos.
 
 Arquitetura e modelo de dados: `../09-arquitetura-saas-multiempresa.md`.
@@ -13,6 +14,8 @@ app/
   index.html            telas: login/cadastro, criar empresa, painel
   css/app.css           identidade azul-marinho, dourado e branco
   js/firebase-config.js configuração do Firebase (colar a real aqui)
+  js/supabase-config.js configuração do cofre de documentos (Supabase)
+  js/documentos-storage.js upload/download/exclusão dos anexos
   js/auth.js            login, cadastro, Google, sair
   js/empresa.js         perfil do usuário e criação da empresa
   js/painel.js          contadores de prazos e pautas
@@ -97,13 +100,25 @@ bloqueiam). Toda criação/edição/exclusão/conferência grava em
   tela de aceite; o aceite cria `usuarios/{uid}` já ligado à empresa e
   marca o convite como aceito (best-effort). Nenhum e-mail é enviado
   pelo sistema.
-- **Upload em Documentos:** arquivo opcional sobe para o Firebase
-  Storage em `empresas/{empresaId}/documentos/{docId}/{arquivo}` e o
-  documento guarda `arquivoUrl`, `arquivoNome`, `arquivoTamanho` e
-  `arquivoCaminho`. Excluir o documento tenta remover o arquivo.
-  **Pré-requisito:** ativar o Storage no console (Storage → Começar)
-  e publicar as regras abaixo; sem isso o app mostra o erro e não
-  salva fingindo sucesso.
+- **Guarda de documentos:** o arquivo anexo opcional fica guardado no
+  Supabase Storage (plano gratuito; o Firebase Storage exigia o plano
+  Blaze, recusado em 11/12/2026 pelo pré-pagamento de R$ 570), bucket
+  privado `documentos`, caminho `{empresaId}/{docId}/{arquivo}`. O
+  registro guarda `arquivoCaminho`, `arquivoNome` e `arquivoTamanho`;
+  não há URL pública — "Abrir arquivo" baixa via fetch com a anon key
+  e entrega como download. `arquivoUrl` continua aceitando link
+  externo (Drive etc.) como alternativa, sem arquivo guardado.
+  Trocar o anexo, substituir por link ou excluir o documento tenta
+  remover o arquivo antigo (best-effort). Configuração em
+  `js/supabase-config.js` (a anon key é pública por design; nunca usar
+  a service_role key no front).
+  **Limitação do beta:** as policies do bucket são do papel `anon`
+  (SELECT/INSERT/UPDATE/DELETE), porque o login do app é do Firebase,
+  não do Supabase — quem tiver a anon key e souber o caminho exato
+  consegue ler o arquivo. Em produção, migrar para URLs assinadas
+  geradas por backend com checagem de empresa/papel, ou para um cofre
+  com regra por empresa (ex.: Firebase Storage no Blaze, quando a
+  receita pagar).
 - **Financeiro** (Completo, liberado no beta): `empresas/{id}/financeiro`
   com a receber/a pagar, vencidos, recebido/pago no mês, baixa e filtros.
 - **Relatórios** (Completo, liberado no beta): prazos por status e por
@@ -118,11 +133,10 @@ Com as regras hoje publicadas, quem foi convidado ainda não é membro,
 então não lê `empresas/{id}/convites/{conviteId}`: por isso papel e
 e-mail viajam no link, e um link adulterado poderia pedir papel maior
 (nunca `dono`, que o app recusa). Para fechar isso no servidor,
-publique as regras abaixo no console (Firestore → Regras e
-Storage → Regras). Elas mantêm o isolamento por empresa, deixam o
-convidado ler o próprio convite pelo e-mail da conta, validam o
-aceite contra o documento do convite e liberam o Storage só para
-membros da empresa.
+publique as regras abaixo no console (Firestore → Regras). Elas
+mantêm o isolamento por empresa, deixam o convidado ler o próprio
+convite pelo e-mail da conta e validam o aceite contra o documento
+do convite.
 
 **Firestore:**
 
@@ -197,22 +211,3 @@ service cloud.firestore {
 }
 ```
 
-**Storage** (ativar o Storage antes, em Storage → Começar):
-
-```
-rules_version = '2';
-service firebase.storage {
-  match /b/{bucket}/o {
-    function perfil() {
-      return firestore.get(/databases/(default)/documents/usuarios/$(request.auth.uid)).data;
-    }
-    match /empresas/{empresaId}/{caminho=**} {
-      allow read: if request.auth != null
-        && perfil().empresaId == empresaId && perfil().ativo != false;
-      allow write: if request.auth != null
-        && perfil().empresaId == empresaId && perfil().ativo != false
-        && perfil().papel != 'leitura';
-    }
-  }
-}
-```

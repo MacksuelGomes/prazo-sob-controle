@@ -4,6 +4,8 @@
 // Projeto Firebase "Prazo sob Controle" (prazo-sob-controle),
 // criado em 11/12/2026. Estes valores são identificadores
 // públicos do app web; a segurança vem das regras do Firestore.
+// Arquivos anexos NÃO ficam aqui: vão para o cofre de documentos
+// (Supabase Storage — ver js/supabase-config.js).
 //
 // Enquanto os valores começarem com "PENDENTE", o app mostra
 // o aviso de "configuração pendente" em vez de tentar conectar.
@@ -12,7 +14,6 @@
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
 import { getAuth } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
 import { getFirestore } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
-import { getStorage } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-storage.js';
 
 export const firebaseConfig = {
   apiKey: 'AIzaSyAZreSBTIbIykDi_Aq8fV9kIeg4mmhZKeg',
@@ -33,13 +34,11 @@ export const configPendente = Object.values(firebaseConfig).some(
 let app = null;
 let auth = null;
 let db = null;
-let storage = null;
 
 if (!configPendente) {
   app = initializeApp(firebaseConfig);
   auth = getAuth(app);
   db = getFirestore(app);
-  storage = getStorage(app);
 }
 
-export { app, auth, db, storage };
+export { app, auth, db };

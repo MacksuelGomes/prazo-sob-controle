@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Demonstração — Dux Jurídico</title>
+  <meta name="description" content="Demonstração do Dux Jurídico com escritório e dados 100% fictícios.">
+  <link rel="stylesheet" href="css/app.css">
+  <style>
+    .demo-faixa{background:#f5ecd2;border-bottom:1px solid #c9a227;color:#081426;
+      padding:10px 20px;font-size:14px;display:flex;gap:16px;flex-wrap:wrap;align-items:center;justify-content:space-between}
+    .demo-faixa strong{letter-spacing:.04em}
+    .demo-faixa a{color:#081426;font-weight:700}
+    body.logado .conteudo{padding-top:0}
+  </style>
+</head>
+<body class="logado">
+  <div class="demo-faixa" role="note">
+    <span><strong>Demonstração</strong> · escritório e dados 100% fictícios, nada aqui é real nem sai do seu navegador.</span>
+    <span><a href="../">Voltar para a página inicial</a> · <a href="./">Entrar no sistema</a></span>
+  </div>
+  <main class="conteudo">
+    <section class="tela tela-app">
+      <aside class="lateral" aria-label="Menu da demonstração">
+        <div class="lateral-marca">
+          <svg class="lateral-simbolo" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="19" fill="none" stroke="#c9a227" stroke-width="4"/><path d="M24 13v11l8 5" fill="none" stroke="#e6c96a" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span class="lateral-marca-nome">Dux Jurídico</span>
+        </div>
+        <div class="lateral-empresa">
+          <p class="lateral-empresa-nome">Prado &amp; Lins Advocacia</p>
+          <p class="lateral-empresa-meta"><span>jurídico</span><span class="separador">·</span><span>plano equipe</span></p>
+        </div>
+        <nav class="navegacao" id="demo-nav" aria-label="Módulos da demonstração"></nav>
+        <div class="lateral-rodape">
+          <p class="lateral-usuario">Helena Prado · dona (demonstração)</p>
+          <a class="botao-texto lateral-sair" href="./">Sair da demonstração</a>
+        </div>
+      </aside>
+      <div class="modulo" id="demo-conteudo"></div>
+    </section>
+  </main>
+  <footer class="rodape">
+    © 2026 Ascensão Empreendedora. Todos os direitos reservados. Dux Jurídico é um produto Ascensão Empreendedora ·
+    <a href="../termos.html">Termos de Uso</a> · <a href="../privacidade.html">Privacidade</a>
+  </footer>
+  <script type="module" src="js/demo.js"></script>
+</body>
+</html>

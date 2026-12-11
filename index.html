@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Prazo sob Controle — Automação Jurídico-Trabalhista</title>
+<style>
+  :root{
+    --navy:#0a1628; --navy2:#0f2140; --gold:#c9a227; --gold2:#e3c565;
+    --white:#ffffff; --ink:#14213a; --muted:#5a6a86; --line:#e3e8f2;
+    --red:#c0392b; --amber:#b7791f; --green:#1e7d4f;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  body{font-family:-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; color:var(--ink); background:var(--white); line-height:1.55;}
+  h1,h2,h3{font-family:Georgia,"Times New Roman",serif; font-weight:600;}
+  .wrap{max-width:1020px; margin:0 auto; padding:0 22px;}
+  section{padding:64px 0;}
+  .eyebrow{letter-spacing:.22em; text-transform:uppercase; font-size:12px; color:var(--gold); font-weight:700;}
+  /* HERO */
+  .hero{background:linear-gradient(160deg,var(--navy) 0%,var(--navy2) 100%); color:var(--white); padding:84px 0 72px;}
+  .hero h1{font-size:52px; line-height:1.08; margin:14px 0 8px;}
+  .hero h1 .gold{color:var(--gold2);}
+  .hero .sub{font-size:19px; color:#c8d4ea; max-width:720px;}
+  .hero .promise{margin-top:26px; font-size:17px; max-width:720px; border-left:3px solid var(--gold); padding-left:16px; color:#eef2fa;}
+  .cta{display:inline-block; margin-top:34px; background:var(--gold); color:var(--navy); font-weight:700; text-decoration:none; padding:15px 30px; border-radius:6px; font-size:16px;}
+  .cta:hover{background:var(--gold2);}
+  .hero .note{margin-top:14px; font-size:13px; color:#93a5c4;}
+  /* DEMO PANEL */
+  .demo{background:#f6f8fc; border-bottom:1px solid var(--line);}
+  .demo h2{font-size:32px; margin:10px 0 6px;}
+  .demo .lead{color:var(--muted); max-width:720px;}
+  .panel{margin-top:34px; background:var(--white); border:1px solid var(--line); border-radius:10px; overflow:hidden; box-shadow:0 18px 44px rgba(10,22,40,.10);}
+  .panel-head{background:var(--navy); color:var(--white); padding:14px 20px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;}
+  .panel-head .t{font-weight:700; letter-spacing:.04em;}
+  .panel-head .tag{font-size:12px; color:var(--gold2); border:1px solid var(--gold); padding:2px 10px; border-radius:99px;}
+  .counters{display:grid; grid-template-columns:repeat(5,1fr); border-bottom:1px solid var(--line);}
+  .counter{padding:18px 10px; text-align:center; border-right:1px solid var(--line);}
+  .counter:last-child{border-right:none;}
+  .counter .n{font-size:30px; font-weight:800; line-height:1;}
+  .counter .l{font-size:12px; color:var(--muted); margin-top:6px; text-transform:uppercase; letter-spacing:.06em;}
+  .n.red{color:var(--red);} .n.amber{color:var(--amber);} .n.navy{color:var(--navy);} .n.green{color:var(--green);}
+  table{width:100%; border-collapse:collapse; font-size:14px;}
+  th{text-align:left; font-size:12px; text-transform:uppercase; letter-spacing:.07em; color:var(--muted); padding:12px 16px; border-bottom:1px solid var(--line); background:#fbfcfe;}
+  td{padding:13px 16px; border-bottom:1px solid var(--line); vertical-align:top;}
+  tr:last-child td{border-bottom:none;}
+  .pill{display:inline-block; font-size:12px; font-weight:700; padding:2px 10px; border-radius:99px;}
+  .pill.red{background:#fdecea; color:var(--red);}
+  .pill.amber{background:#fdf3e0; color:var(--amber);}
+  .pill.green{background:#e6f4ec; color:var(--green);}
+  .pill.navy{background:#e8eef8; color:var(--navy);}
+  .small{font-size:12px; color:var(--muted);}
+  .flow{display:grid; grid-template-columns:1fr auto 1fr auto 1fr; gap:14px; align-items:stretch; margin-top:30px;}
+  .step{border:1px solid var(--line); border-radius:10px; padding:20px; background:var(--white);}
+  .step h3{font-size:18px; margin-bottom:6px;}
+  .step p{font-size:14px; color:var(--muted);}
+  .arrow{align-self:center; font-size:22px; color:var(--gold); font-weight:800;}
+  /* GENERIC */
+  h2.sec{font-size:32px; margin:10px 0 14px;}
+  .lead{color:var(--muted); max-width:760px; font-size:16px;}
+  .cols{display:grid; grid-template-columns:1fr 1fr; gap:28px; margin-top:30px;}
+  .box{border:1px solid var(--line); border-radius:10px; padding:24px;}
+  .box h3{font-size:19px; margin-bottom:12px;}
+  ul{list-style:none;}
+  ul li{padding:7px 0 7px 26px; position:relative; font-size:15px;}
+  ul li::before{content:"—"; position:absolute; left:0; color:var(--gold); font-weight:800;}
+  .modules{margin-top:30px; border-top:1px solid var(--line);}
+  .mod{display:grid; grid-template-columns:64px 1fr; gap:18px; padding:20px 0; border-bottom:1px solid var(--line);}
+  .mod .num{font-family:Georgia,serif; font-size:26px; color:var(--gold); font-weight:700;}
+  .mod h3{font-size:18px; margin-bottom:4px;}
+  .mod p{color:var(--muted); font-size:15px; max-width:780px;}
+  /* PRICING */
+  .pricing{background:var(--navy); color:var(--white);}
+  .pricing .lead{color:#c8d4ea;}
+  .plans{display:grid; grid-template-columns:1fr 1fr; gap:26px; margin-top:36px;}
+  .plan{border:1px solid #2a4066; border-radius:12px; padding:30px; background:rgba(255,255,255,.03);}
+  .plan.featured{border-color:var(--gold);}
+  .plan .name{letter-spacing:.18em; text-transform:uppercase; font-size:13px; color:var(--gold2); font-weight:700;}
+  .plan .price{font-family:Georgia,serif; font-size:46px; margin:10px 0 2px;}
+  .plan .per{color:#93a5c4; font-size:14px; margin-bottom:18px;}
+  .plan ul li{color:#e6ecf7;}
+  .guarantee{margin-top:28px; border-left:3px solid var(--gold); padding-left:16px; color:#eef2fa; max-width:760px;}
+  /* FAQ */
+  .faq{margin-top:26px; border-top:1px solid var(--line);}
+  .qa{padding:20px 0; border-bottom:1px solid var(--line);}
+  .qa h3{font-size:17px; margin-bottom:6px;}
+  .qa p{color:var(--muted); font-size:15px; max-width:800px;}
+  /* FORM */
+  .waitlist{background:#f6f8fc; border-top:1px solid var(--line);}
+  form{margin-top:28px; max-width:560px; display:grid; gap:14px;}
+  label{font-size:13px; font-weight:700; letter-spacing:.04em; text-transform:uppercase; color:var(--muted);}
+  input,select{width:100%; padding:13px 14px; border:1px solid #c9d3e6; border-radius:6px; font-size:16px; margin-top:6px; background:var(--white); color:var(--ink);}
+  button{background:var(--navy); color:var(--white); border:none; padding:15px; border-radius:6px; font-size:16px; font-weight:700; cursor:pointer;}
+  button:hover{background:var(--navy2);}
+  footer{background:var(--navy); color:#93a5c4; padding:34px 0; font-size:13px;}
+  footer .brand{color:var(--white); font-family:Georgia,serif; font-size:17px; margin-bottom:6px;}
+  @media (max-width:760px){
+    .hero h1{font-size:36px;}
+    .counters{grid-template-columns:repeat(2,1fr);}
+    .counter{border-bottom:1px solid var(--line);}
+    .cols,.plans{grid-template-columns:1fr;}
+    .flow{grid-template-columns:1fr;}
+    .arrow{transform:rotate(90deg); justify-self:center;}
+    table{font-size:13px;}
+    th:nth-child(3),td:nth-child(3){display:none;}
+  }
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="wrap">
+    <div class="eyebrow">Ascensão Empreendedora</div>
+    <h1>Prazo sob <span class="gold">Controle</span></h1>
+    <p class="sub">Automação Jurídico-Trabalhista — prazos, audiências, perícias e documentos organizados em Google Sheets, Trello e Make, sem trocar o sistema que você já usa para acompanhar seus processos.</p>
+    <p class="promise">Implante em poucas horas uma central simples de prazos, audiências, perícias e documentos, com responsável, data interna e alertas automáticos — usando ferramentas que você provavelmente já conhece.</p>
+    <a class="cta" href="#lista">Entrar na lista de espera</a>
+    <p class="note">Lançamento em validação. Quem entrar na lista recebe a demonstração e a condição de fundador.</p>
+  </div>
+</header>
+
+<section class="demo">
+  <div class="wrap">
+    <div class="eyebrow">Veja o sistema</div>
+    <h2>O painel que você abre de manhã</h2>
+    <p class="lead">Em vez de caçar prazo em planilha solta, agenda e mensagem, você enxerga o dia inteiro em uma tela: o que venceu, o que é hoje, o que vem na semana, quem é o responsável e qual documento falta. Dados fictícios, só para demonstração.</p>
+
+    <div class="panel">
+      <div class="panel-head">
+        <span class="t">PAINEL DE CONTROLE — SEMANA ATUAL</span>
+        <span class="tag">demonstração · dados fictícios</span>
+      </div>
+      <div class="counters">
+        <div class="counter"><div class="n red">1</div><div class="l">Vencido</div></div>
+        <div class="counter"><div class="n amber">3</div><div class="l">Vencem hoje</div></div>
+        <div class="counter"><div class="n navy">9</div><div class="l">Próximos 7 dias</div></div>
+        <div class="counter"><div class="n navy">4</div><div class="l">Audiências na semana</div></div>
+        <div class="counter"><div class="n green">2</div><div class="l">Documentos vencendo</div></div>
+      </div>
+      <table>
+        <thead>
+          <tr><th>Compromisso</th><th>Responsável</th><th>Data fatal</th><th>Margem interna</th><th>Status</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Contestação</strong> — Proc. 0001234-56.2026.5.06.0001<br><span class="small">Documento pendente: cartões de ponto</span></td>
+            <td>Ana</td><td>Hoje</td><td>—</td>
+            <td><span class="pill red">Urgente</span></td>
+          </tr>
+          <tr>
+            <td><strong>Audiência de instrução</strong> — Proc. 0009876-54.2026.5.06.0002<br><span class="small">Checklist de preparo: 5 de 7 itens</span></td>
+            <td>Bruno</td><td>Amanhã, 09h30</td><td>Preparo hoje</td>
+            <td><span class="pill amber">Preparando</span></td>
+          </tr>
+          <tr>
+            <td><strong>Recurso ordinário</strong> — Proc. 0005555-11.2026.5.06.0003<br><span class="small">Minuta em revisão</span></td>
+            <td>Carla</td><td>Em 3 dias</td><td>2 dias</td>
+            <td><span class="pill navy">Em andamento</span></td>
+          </tr>
+          <tr>
+            <td><strong>Perícia técnica</strong> — Proc. 0007777-22.2026.5.06.0004<br><span class="small">Quesitos protocolados</span></td>
+            <td>Ana</td><td>Em 5 dias</td><td>3 dias</td>
+            <td><span class="pill green">Sob controle</span></td>
+          </tr>
+          <tr>
+            <td><strong>Documento: procuração</strong> — vence em 6 dias<br><span class="small">Alerta automático já disparado</span></td>
+            <td>Bruno</td><td>Em 6 dias</td><td>4 dias</td>
+            <td><span class="pill green">Sob controle</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="flow">
+      <div class="step">
+        <h3>1 · Google Sheets</h3>
+        <p>O registro único: processos, prazos, audiências, documentos e responsáveis, com painel e alertas por urgência.</p>
+      </div>
+      <div class="arrow">→</div>
+      <div class="step">
+        <h3>2 · Trello + Butler</h3>
+        <p>Cada compromisso vira cartão com responsável, checklist e data interna. As automações movem, etiquetam e cobram sozinhas.</p>
+      </div>
+      <div class="arrow">→</div>
+      <div class="step">
+        <h3>3 · Make</h3>
+        <p>A ponte: prazo novo na planilha cria o cartão no Trello e os lembretes chegam antes do vencimento, sem você abrir arquivo nenhum.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow">A dor</div>
+    <h2 class="sec">Você sabe que o prazo existe. O problema é enxergar.</h2>
+    <p class="lead">A insegurança de quem controla prazo em planilha solta, agenda pessoal e mensagem interna é sempre a mesma: não saber, com antecedência, quem está cuidando, qual documento falta, qual é a data interna segura e o que vence hoje, amanhã ou nesta semana.</p>
+    <div class="cols">
+      <div class="box">
+        <h3>Para quem é</h3>
+        <ul>
+          <li>Advogados trabalhistas autônomos e escritórios de 1 a 10 pessoas</li>
+          <li>Departamentos jurídicos pequenos e controladoria enxuta</li>
+          <li>Quem já usa PJe ou Projuris e precisa da camada operacional: responsável, data interna, documento e alerta</li>
+        </ul>
+      </div>
+      <div class="box">
+        <h3>Para quem não é</h3>
+        <ul>
+          <li>Quem procura captura automática de intimações ou protocolo de peças</li>
+          <li>Quem quer que o sistema calcule o prazo processual</li>
+          <li>Operações grandes, com controladoria estruturada e software completo bem implantado</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section style="background:#f6f8fc; border-top:1px solid var(--line); border-bottom:1px solid var(--line);">
+  <div class="wrap">
+    <div class="eyebrow">O que você recebe</div>
+    <h2 class="sec">Não é uma planilha. É um fluxo implantado.</h2>
+    <div class="modules">
+      <div class="mod"><div class="num">0</div><div><h3>Comece aqui — implantação em 7 dias</h3><p>Mapa do sistema em uma página, checklist de implantação, ordem exata de configuração e a rotina diária de 10 minutos com revisão semanal de 30.</p></div></div>
+      <div class="mod"><div class="num">1</div><div><h3>Central de controle em Google Sheets</h3><p>Planilha-modelo pronta para copiar, com painel, fórmulas de dias restantes e margem interna, validações e alertas por urgência. Exemplos fictícios preenchidos e versão limpa.</p></div></div>
+      <div class="mod"><div class="num">2</div><div><h3>Quadro de execução no Trello</h3><p>Listas por fluxo, etiquetas, modelo de cartão para prazo, audiência e documento, checklists padrão e regras Butler prontas para copiar e colar.</p></div></div>
+      <div class="mod"><div class="num">3</div><div><h3>Automações com Make <span class="small">(versão Completo)</span></h3><p>Novo prazo vira cartão, lembrete diário de prazos e audiências, alerta de documento vencendo e resumo semanal — com mapa do que cabe no plano gratuito.</p></div></div>
+      <div class="mod"><div class="num">4</div><div><h3>Rotinas de controladoria enxuta</h3><p>Abertura do dia, conferência de novos prazos, preparo de audiência e perícia, documentos, revisão semanal e protocolo de ausência do responsável.</p></div></div>
+      <div class="mod"><div class="num">5</div><div><h3>Modelos operacionais</h3><p>Checklists de conferência, preparo e documento pendente, pauta semanal, passagem de responsabilidade em férias e registro de conferência.</p></div></div>
+      <div class="mod"><div class="num">6</div><div><h3>Implantação guiada <span class="small">(versão Completo)</span></h3><p>Vídeos curtos só de tela, guia de erros comuns, FAQ de configuração e diagnóstico assíncrono com limites claros.</p></div></div>
+    </div>
+  </div>
+</section>
+
+<section class="pricing">
+  <div class="wrap">
+    <div class="eyebrow">Investimento</div>
+    <h2 class="sec" style="color:#fff;">Duas versões, um sistema</h2>
+    <p class="lead">Comece pelo Essencial e suba para o Completo quando quiser as automações entre ferramentas. Sem mensalidade do produto: Trello e Make têm planos gratuitos para começar.</p>
+    <div class="plans">
+      <div class="plan">
+        <div class="name">Essencial</div>
+        <div class="price">R$ 197</div>
+        <div class="per">pagamento único</div>
+        <ul>
+          <li>Central de controle em Google Sheets</li>
+          <li>Quadro Trello com regras Butler prontas</li>
+          <li>Implantação guiada em 7 dias</li>
+          <li>Checklists e rotinas de controladoria</li>
+          <li>Modelos operacionais essenciais</li>
+        </ul>
+      </div>
+      <div class="plan featured">
+        <div class="name">Completo</div>
+        <div class="price">R$ 297</div>
+        <div class="per">pagamento único</div>
+        <ul>
+          <li>Tudo do Essencial</li>
+          <li>Cenários Make passo a passo</li>
+          <li>Modelos operacionais completos</li>
+          <li>Vídeos de implantação só de tela</li>
+          <li>FAQ e diagnóstico de configuração</li>
+        </ul>
+      </div>
+    </div>
+    <p class="guarantee"><strong>Garantia de 15 dias.</strong> Você implanta, testa com seus prazos e vê se encaixa na sua rotina. Se não fizer sentido para o seu escritório ou departamento, pede o reembolso dentro do prazo pela plataforma.</p>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow">Transparência</div>
+    <h2 class="sec">O que o sistema não faz</h2>
+    <p class="lead">A data fatal é sempre definida e conferida pelo responsável técnico. O sistema organiza a contagem regressiva, a margem interna e os alertas a partir dessa data. Ele não calcula prazo processual, não captura intimações, não protocola peças e não substitui a conferência humana nem o seu sistema processual. Nenhuma ferramenta honesta garante que você nunca perderá um prazo — o que ele faz é reduzir esquecimento e falta de visibilidade.</p>
+    <div class="faq">
+      <div class="qa"><h3>Já uso Projuris / PJe. Preciso disso?</h3><p>Ele não substitui seu sistema processual. Organiza a camada operacional: quem faz, até quando internamente, qual documento falta e quando alertar. Se o seu sistema atual já faz isso bem e a equipe usa, você não precisa deste produto.</p></div>
+      <div class="qa"><h3>Planilha eu mesmo faço.</h3><p>Provavelmente faz. O valor está no fluxo completo, nas automações, nos checklists e na implantação guiada, para não gastar semanas montando e testando sozinho.</p></div>
+      <div class="qa"><h3>Preciso pagar Trello e Make?</h3><p>Dá para começar nos planos gratuitos, respeitando os limites de automações. Equipes maiores ou volume alto podem precisar de plano pago — e isso fica claro antes da compra.</p></div>
+      <div class="qa"><h3>Não sei usar Make.</h3><p>A versão Essencial funciona só com Sheets e Trello. No Completo, os cenários vêm descritos passo a passo, com vídeos de tela e checklist de teste com dados fictícios.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="waitlist" id="lista">
+  <div class="wrap">
+    <div class="eyebrow">Lista de espera</div>
+    <h2 class="sec">Seja avisado no lançamento</h2>
+    <p class="lead">O Prazo sob Controle está em validação. Entre na lista para receber a demonstração em vídeo e a condição de fundador quando abrir.</p>
+    <div style="margin-top:28px; max-width:640px; border:1px solid var(--line); border-radius:10px; overflow:hidden; background:var(--white);">
+      <iframe src="https://docs.google.com/forms/d/e/1FAIpQLSdzrFfPUcFcVP3FROteBW0Jx9O0njhyqAq8N9sMaqrOQeMiFQ/viewform?embedded=true" width="100%" height="720" frameborder="0" marginheight="0" marginwidth="0" title="Lista de espera — Prazo sob Controle">Carregando o formulário…</iframe>
+    </div>
+    <p class="small" style="margin-top:12px;">Se o formulário não carregar, <a href="https://docs.google.com/forms/d/e/1FAIpQLSdzrFfPUcFcVP3FROteBW0Jx9O0njhyqAq8N9sMaqrOQeMiFQ/viewform" target="_blank" rel="noopener">abra a lista de espera em nova aba</a>. Sem spam: um e-mail na abertura e, no máximo, um lembrete.</p>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <div class="brand">Prazo sob Controle</div>
+    <p>Um produto Ascensão Empreendedora. Conteúdo educacional e operacional; não é consultoria jurídica nem substitui a conferência profissional dos prazos.</p>
+  </div>
+</footer>
+
+</body>
+</html>

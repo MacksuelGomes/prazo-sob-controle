@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Prazo sob Controle</title>
-  <meta name="description" content="Controle de prazos para equipes pequenas que vivem de vencimento.">
+  <meta name="description" content="Controle de prazos, pautas, publicações e documentos para escritórios e equipes jurídicas pequenas.">
   <link rel="stylesheet" href="css/app.css">
 </head>
 <body>
@@ -20,12 +20,12 @@
   </header>
 
   <main class="conteudo">
-    <!-- Aviso quando o firebaseConfig ainda é o placeholder -->
+    <!-- Aviso institucional se o serviço estiver indisponível -->
     <div id="aviso-config" class="aviso" hidden>
-      <strong>Configuração pendente.</strong>
-      O projeto Firebase ainda não foi conectado a este app.
-      Cole o <code>firebaseConfig</code> real em <code>js/firebase-config.js</code>
-      e recarregue a página. Veja o passo a passo no <code>README.md</code>.
+      <strong>Serviço temporariamente indisponível.</strong>
+      Não foi possível abrir o sistema agora. Tente novamente em alguns
+      instantes; se o problema continuar, fale com o suporte da
+      Ascensão Empreendedora.
     </div>
 
     <!-- Carregando -->
@@ -44,14 +44,15 @@
           </svg>
           <p class="acesso-produto">Prazo sob Controle</p>
           <h1>Seus prazos não precisam morar na sua memória.</h1>
-          <p class="acesso-promessa">Cadastro, margem interna, responsável e alerta — num painel só, para equipes pequenas que vivem de vencimento.</p>
+          <p class="acesso-promessa">Processos, prazos com margem interna, pautas, publicações e documentos — num painel só, para escritórios e equipes jurídicas pequenas.</p>
         </div>
         <div class="bloco bloco-estreito acesso-formulario">
-        <p class="apoio">Entre para ver o painel da sua empresa.</p>
+        <p class="apoio">Entre para ver o painel do seu escritório.</p>
+        <p class="acesso-voltar"><a href="../">← Voltar para a página inicial</a></p>
         <p class="aviso aviso-convite" id="aviso-convite" hidden>
           <strong>Você tem um convite.</strong>
           Entre ou crie a conta com o e-mail convidado para aceitar a
-          entrada na empresa.
+          entrada no escritório.
         </p>
 
         <div class="abas" role="tablist">
@@ -65,6 +66,7 @@
           <label for="login-senha">Senha</label>
           <input id="login-senha" type="password" autocomplete="current-password" required>
           <button class="botao botao-primario" type="submit">Entrar</button>
+          <button id="botao-esqueci-senha" class="botao-texto" type="button">Esqueci minha senha</button>
         </form>
 
         <form id="form-cadastro" hidden novalidate>
@@ -83,6 +85,12 @@
         </button>
 
         <p id="erro-acesso" class="erro" role="alert" hidden></p>
+        <p id="sucesso-acesso" class="sucesso" role="status" hidden></p>
+        <p class="acesso-legal">
+          Ao entrar, você concorda com os
+          <a href="../termos.html">Termos de Uso</a> e a
+          <a href="../privacidade.html">Política de Privacidade</a>.
+        </p>
         </div>
       </div>
     </section>
@@ -92,7 +100,7 @@
       <div class="bloco bloco-estreito">
         <h1>Você foi convidado</h1>
         <p class="apoio" id="convite-descricao">
-          Você recebeu um convite para entrar no ambiente de uma empresa
+          Você recebeu um convite para entrar no ambiente de um escritório
           no Prazo sob Controle.
         </p>
 
@@ -104,7 +112,7 @@
 
         <p id="erro-convite" class="erro" role="alert" hidden></p>
         <button id="botao-criar-empresa-convite" class="botao-texto" type="button">
-          Prefiro criar a minha própria empresa
+          Prefiro criar o meu próprio escritório
         </button>
         <button id="botao-sair-convite" class="botao-texto" type="button">Sair</button>
       </div>
@@ -113,20 +121,21 @@
     <!-- Criar empresa -->
     <section id="tela-empresa" class="tela" hidden>
       <div class="bloco bloco-estreito">
-        <h1>Crie o ambiente da sua empresa</h1>
+        <h1>Crie o ambiente do seu escritório</h1>
         <p class="apoio">
-          Cada empresa tem seu espaço isolado: cadastros, prazos e pautas
+          Cada escritório tem seu espaço isolado: processos, prazos e pautas
           só da sua equipe. Você entra como dono e convida o time depois.
         </p>
 
         <form id="form-empresa" novalidate>
           <label for="empresa-usuario-nome">Seu nome</label>
           <input id="empresa-usuario-nome" type="text" autocomplete="name" required>
-          <label for="empresa-nome">Nome da empresa</label>
+          <label for="empresa-nome">Nome do escritório</label>
           <input id="empresa-nome" type="text" autocomplete="organization" required>
-          <label for="empresa-segmento">Segmento</label>
-          <select id="empresa-segmento" required></select>
-          <button class="botao botao-primario" type="submit">Criar empresa</button>
+          <!-- Foco jurídico: segmento pré-selecionado, sem etapa extra.
+               O campo de dados continua se chamando "segmento". -->
+          <input id="empresa-segmento" type="hidden" value="juridico">
+          <button class="botao botao-primario" type="submit">Criar escritório</button>
         </form>
 
         <p id="erro-empresa" class="erro" role="alert" hidden></p>
@@ -148,7 +157,7 @@
           <circle cx="24" cy="24" r="19" fill="none" stroke="#c9a227" stroke-width="4"/>
           <path d="M24 13v11l8 5" fill="none" stroke="#e6c96a" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
         </svg>
-        <span class="barra-movel-empresa" id="app-empresa-movel">Minha empresa</span>
+        <span class="barra-movel-empresa" id="app-empresa-movel">Meu escritório</span>
       </div>
       <div class="menu-fundo" id="menu-fundo" hidden></div>
       <aside class="lateral" id="lateral" aria-label="Menu do sistema">
@@ -165,7 +174,7 @@
           </button>
         </div>
         <div class="lateral-empresa">
-          <p class="lateral-empresa-nome" id="app-empresa">Minha empresa</p>
+          <p class="lateral-empresa-nome" id="app-empresa">Meu escritório</p>
           <p class="lateral-empresa-meta">
             <span id="app-segmento"></span>
             <span class="separador" aria-hidden="true">·</span>
@@ -183,7 +192,9 @@
   </main>
 
   <footer class="rodape">
-    Prazo sob Controle · Ascensão Empreendedora
+    Prazo sob Controle · Ascensão Empreendedora ·
+    <a href="../termos.html">Termos de Uso</a> ·
+    <a href="../privacidade.html">Privacidade</a>
   </footer>
 
   <script type="module" src="js/app.js"></script>

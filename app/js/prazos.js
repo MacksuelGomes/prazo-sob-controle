@@ -50,7 +50,7 @@ export function montarPrazos(container, ctx, params = {}) {
   const rotulos = rotuloCadastro(ctx.empresa.segmento);
   let prazos = [];
   let cadastros = [];
-  let filtroStatus = 'todos';
+  let filtroStatus = params.filtroRisco || 'todos';
 
   const embutido = Boolean(params.cadastroId);
   container.innerHTML = `
@@ -66,9 +66,11 @@ export function montarPrazos(container, ctx, params = {}) {
       <label class="toolbar-rotulo" for="prazos-filtro">Status</label>
       <select id="prazos-filtro">
         <option value="todos">Todos</option>
-        <option value="pendente">Pendentes</option>
+        <option value="pendente">Pendentes (aguardando conferência)</option>
         <option value="conferido">Conferidos</option>
         <option value="concluido">Concluídos</option>
+        <option value="sem-responsavel">Sem responsável</option>
+        <option value="margem-vencida">Margem interna vencida</option>
       </select>
     </div>
     <div id="prazos-lista"><p class="carregando">Carregando…</p></div>`;
@@ -80,10 +82,27 @@ export function montarPrazos(container, ctx, params = {}) {
     return cadastros.find((c) => c.id === cadastroId)?.titulo || '(cadastro excluído)';
   }
 
+  // Filtros vindos do bloco "Risco operacional" do painel.
+  function passaNoFiltro(prazo) {
+    if (filtroStatus === 'todos') return true;
+    if (filtroStatus === 'sem-responsavel') {
+      return prazo.status !== 'concluido' && !prazo.responsavelUid;
+    }
+    if (filtroStatus === 'margem-vencida') {
+      if (prazo.status === 'concluido') return false;
+      const hoje = new Date();
+      hoje.setHours(0, 0, 0, 0);
+      const interna = prazo.dataInterna ? new Date(`${prazo.dataInterna}T00:00:00`) : null;
+      const fatal = prazo.dataFatal ? new Date(`${prazo.dataFatal}T00:00:00`) : null;
+      return Boolean(interna && fatal && interna < hoje && fatal >= hoje);
+    }
+    return (prazo.status || 'pendente') === filtroStatus;
+  }
+
   function renderizar() {
     const base = embutido ? prazos.filter((p) => p.cadastroId === params.cadastroId) : prazos;
     const visiveis = base
-      .filter((p) => filtroStatus === 'todos' || p.status === filtroStatus)
+      .filter(passaNoFiltro)
       .sort((a, b) => String(a.dataFatal || '').localeCompare(String(b.dataFatal || '')));
 
     if (base.length === 0) {
@@ -96,7 +115,7 @@ export function montarPrazos(container, ctx, params = {}) {
       return;
     }
     if (visiveis.length === 0) {
-      listaEl.innerHTML = estadoVazio('Nada neste status.', 'Troque o filtro para ver os outros prazos.');
+      listaEl.innerHTML = estadoVazio('Nada neste filtro.', 'Troque o filtro para ver os outros prazos.');
       return;
     }
 
@@ -192,7 +211,32 @@ export function montarPrazos(container, ctx, params = {}) {
         }
         if (prazo) {
           await updateDoc(doc(db, 'empresas', ctx.empresaId, 'prazos', prazo.id), dados);
-          registrarHistorico(ctx, { acao: 'atualizou', entidade: 'prazo', entidadeId: prazo.id, descricao: `${dados.tipo} · fatal ${dados.dataFatal}`, cadastroId: dados.cadastroId || '' });
+          // Auditoria com antes/depois: mudança de data fatal ou interna
+          // nunca fica só com o valor novo no histórico.
+          const mudancas = [];
+          if (prazo.dataFatal !== dados.dataFatal) {
+            mudancas.push(`fatal ${fmtData(prazo.dataFatal)} → ${fmtData(dados.dataFatal)}`);
+          }
+          if ((prazo.dataInterna || '') !== dados.dataInterna) {
+            mudancas.push(`interna ${fmtData(prazo.dataInterna)} → ${fmtData(dados.dataInterna)}`);
+          }
+          if ((prazo.responsavelUid || '') !== (dados.responsavelUid || '')) {
+            mudancas.push(
+              `responsável ${nomeMembro(ctx.membros, prazo.responsavelUid)} → ${nomeMembro(ctx.membros, dados.responsavelUid)}`
+            );
+          }
+          if ((prazo.status || 'pendente') !== dados.status) {
+            mudancas.push(`status ${STATUS_PRAZO[prazo.status || 'pendente']} → ${STATUS_PRAZO[dados.status] || dados.status}`);
+          }
+          registrarHistorico(ctx, {
+            acao: 'atualizou',
+            entidade: 'prazo',
+            entidadeId: prazo.id,
+            descricao: mudancas.length
+              ? `${dados.tipo} · ${mudancas.join(' · ')}`
+              : `${dados.tipo} · fatal ${fmtData(dados.dataFatal)} (sem mudança de data)`,
+            cadastroId: dados.cadastroId || '',
+          });
           toast('Prazo atualizado.');
         } else {
           const ref = await addDoc(colecaoEmpresa(ctx.empresaId, 'prazos'), {
@@ -255,6 +299,7 @@ export function montarPrazos(container, ctx, params = {}) {
     atualizarSugestao();
   }
 
+  container.querySelector('#prazos-filtro').value = filtroStatus;
   container.querySelector('#prazos-filtro').addEventListener('change', (evento) => {
     filtroStatus = evento.target.value;
     renderizar();
@@ -296,7 +341,13 @@ export function montarPrazos(container, ctx, params = {}) {
       });
       if (!ok) return;
       await deleteDoc(ref);
-      registrarHistorico(ctx, { acao: 'excluiu', entidade: 'prazo', entidadeId: prazo.id, descricao: prazo.tipo || '', cadastroId: prazo.cadastroId || '' });
+      registrarHistorico(ctx, {
+        acao: 'excluiu',
+        entidade: 'prazo',
+        entidadeId: prazo.id,
+        descricao: `${prazo.tipo || 'Prazo'} · fatal ${fmtData(prazo.dataFatal)} · interna ${fmtData(prazo.dataInterna)} · responsável ${nomeMembro(ctx.membros, prazo.responsavelUid)} · status ${STATUS_PRAZO[prazo.status || 'pendente'] || prazo.status}`,
+        cadastroId: prazo.cadastroId || '',
+      });
       toast('Prazo excluído.');
     }
   });

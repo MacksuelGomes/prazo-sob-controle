@@ -1283,3 +1283,66 @@ input[type="file"] {
   .convite-link { flex-direction: column; align-items: stretch; }
   .convite-link .botao-mini { align-self: flex-start; }
 }
+
+
+/* ---------- Acesso: voltar, legal, sucesso ---------- */
+.acesso-voltar { margin: 0 0 var(--s5); font-size: var(--t-sm); }
+.acesso-voltar a, .acesso-legal a, .rodape a { color: var(--navy); font-weight: 600; }
+.acesso-legal { color: var(--muted); font-size: var(--t-sm); margin-top: var(--s5); }
+.sucesso {
+  color: #14532d;
+  background: #e7f4ec;
+  border-left: 4px solid #1e7d46;
+  border-radius: var(--radius-sm);
+  font-weight: 600;
+  font-size: var(--t-sm);
+  padding: var(--s3) var(--s4);
+  margin-top: var(--s4);
+}
+
+/* ---------- Painel: risco operacional ---------- */
+.risco { margin-top: var(--s8); }
+.risco-titulo { font-size: var(--t-xl); margin: 0 0 var(--s1); color: var(--navy); }
+.risco-apoio { margin-bottom: var(--s4); }
+.risco-lista {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: var(--s3);
+}
+.risco-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: var(--s4);
+  text-align: left;
+  background: var(--white);
+  border: var(--border);
+  border-left: 6px solid var(--danger);
+  border-radius: var(--radius-sm);
+  padding: var(--s4) var(--s5);
+  cursor: pointer;
+  font: inherit;
+}
+.risco-item:hover { background: var(--bg-soft); }
+.risco-item:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+.risco-numero {
+  font-size: var(--t-num);
+  font-weight: 700;
+  line-height: 1;
+  color: var(--danger);
+  font-variant-numeric: tabular-nums;
+  min-width: 1.2em;
+  text-align: center;
+}
+.risco-texto strong { display: block; color: var(--navy); }
+.risco-texto small { color: var(--muted); }
+.risco-item.risco-zero { border-left-color: var(--line-strong); }
+.risco-item.risco-zero .risco-numero { color: var(--muted); }
+.risco-ok { color: #14532d; font-weight: 600; margin-top: var(--s4); }
+.aviso-filtro { margin-bottom: var(--s5); }
+@media (max-width: 860px) {
+  .risco-lista { grid-template-columns: 1fr; }
+}

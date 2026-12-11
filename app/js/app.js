@@ -10,6 +10,7 @@ import {
   entrarComEmail,
   cadastrarComEmail,
   entrarComGoogle,
+  redefinirSenha,
   sair,
   mensagemDeErro,
 } from './auth.js';
@@ -107,6 +108,13 @@ function mostrarTela(nome) {
 
 function mostrarErro(id, mensagem) {
   const el = $(id);
+  el.textContent = mensagem || '';
+  el.hidden = !mensagem;
+}
+
+function mostrarSucesso(id, mensagem) {
+  const el = $(id);
+  if (!el) return;
   el.textContent = mensagem || '';
   el.hidden = !mensagem;
 }
@@ -291,8 +299,8 @@ async function recarregarEmpresa() {
 }
 
 function preencherCabecalho() {
-  $('app-empresa').textContent = empresaAtual?.nome || 'Minha empresa';
-  $('app-empresa-movel').textContent = empresaAtual?.nome || 'Minha empresa';
+  $('app-empresa').textContent = empresaAtual?.nome || 'Meu escritório';
+  $('app-empresa-movel').textContent = empresaAtual?.nome || 'Meu escritório';
   $('app-segmento').textContent = rotuloSegmento(empresaAtual?.segmento);
   $('app-plano').textContent = `plano ${empresaAtual?.plano || 'essencial'}`;
   $('app-usuario').textContent =
@@ -322,6 +330,7 @@ function alternarAcesso(modo) {
   $('aba-login').classList.toggle('ativa', !cadastro);
   $('aba-cadastro').classList.toggle('ativa', cadastro);
   mostrarErro('erro-acesso', '');
+  mostrarSucesso('sucesso-acesso', '');
 }
 
 $('aba-login').addEventListener('click', () => alternarAcesso('login'));
@@ -359,6 +368,31 @@ $('form-cadastro').addEventListener('submit', async (evento) => {
   }
 });
 
+$('botao-esqueci-senha').addEventListener('click', async () => {
+  mostrarErro('erro-acesso', '');
+  mostrarSucesso('sucesso-acesso', '');
+  const email = $('login-email').value.trim();
+  if (!email) {
+    mostrarErro('erro-acesso', 'Informe o e-mail acima para receber o link de redefinição de senha.');
+    $('login-email').focus();
+    return;
+  }
+  const botao = $('botao-esqueci-senha');
+  botao.disabled = true;
+  try {
+    await redefinirSenha(email);
+    // Mensagem neutra de propósito: não confirma se o e-mail tem conta.
+    mostrarSucesso(
+      'sucesso-acesso',
+      'Se houver uma conta com esse e-mail, enviamos um link para redefinir a senha. Confira sua caixa de entrada e o spam.'
+    );
+  } catch (erro) {
+    mostrarErro('erro-acesso', mensagemDeErro(erro));
+  } finally {
+    botao.disabled = false;
+  }
+});
+
 $('botao-google').addEventListener('click', async () => {
   mostrarErro('erro-acesso', '');
   try {
@@ -371,14 +405,21 @@ $('botao-google').addEventListener('click', async () => {
 // ---------- Criar empresa ----------
 
 function preencherSegmentos() {
-  const select = $('empresa-segmento');
-  select.innerHTML = '';
+  // Foco jurídico: o campo é oculto e já vem com "juridico".
+  // Se um dia voltar a ser <select>, repovoa com todos os segmentos.
+  const campo = $('empresa-segmento');
+  if (campo.tagName !== 'SELECT') {
+    campo.value = 'juridico';
+    return;
+  }
+  campo.innerHTML = '';
   SEGMENTOS.forEach(({ valor, rotulo }) => {
     const opcao = document.createElement('option');
     opcao.value = valor;
     opcao.textContent = rotulo;
-    select.appendChild(opcao);
+    campo.appendChild(opcao);
   });
+  campo.value = 'juridico';
 }
 
 $('form-empresa').addEventListener('submit', async (evento) => {
@@ -396,7 +437,7 @@ $('form-empresa').addEventListener('submit', async (evento) => {
     await rotear(usuarioAtual);
   } catch (erro) {
     console.error(erro);
-    mostrarErro('erro-empresa', 'Não foi possível criar a empresa. Tente de novo.');
+    mostrarErro('erro-empresa', 'Não foi possível criar o escritório. Tente de novo.');
   } finally {
     travarFormulario(form, false);
   }
@@ -419,9 +460,9 @@ async function mostrarAceiteConvite() {
   const papel = rotuloPapel(conviteAtual.papel);
   $('convite-descricao').textContent = nomeEmpresa
     ? `Você foi convidado para entrar em ${nomeEmpresa} como ${papel}. ` +
-      'Ao aceitar, você passa a ver cadastros, prazos e pautas dessa empresa.'
-    : `Você foi convidado para entrar numa empresa no Prazo sob Controle como ${papel}. ` +
-      'Ao aceitar, você passa a ver cadastros, prazos e pautas dessa empresa.';
+      'Ao aceitar, você passa a ver processos, prazos e pautas desse escritório.'
+    : `Você foi convidado para entrar num escritório no Prazo sob Controle como ${papel}. ` +
+      'Ao aceitar, você passa a ver processos, prazos e pautas desse escritório.';
 }
 
 $('form-convite').addEventListener('submit', async (evento) => {

@@ -46,6 +46,7 @@ const ROTULOS_TRIAGEM = {
 
 export function montarPublicacoes(container, ctx, params = {}) {
   const embutido = Boolean(params.cadastroId);
+  let filtroTriagem = !embutido && params.filtroTriagem === 'pendente' ? 'pendente' : '';
   let publicacoes = [];
   let cadastros = [];
 
@@ -64,6 +65,7 @@ export function montarPublicacoes(container, ctx, params = {}) {
       Por enquanto a classificação é sua — e a data fatal continua sendo
       definida e conferida por gente, com ou sem IA.
     </div>`}
+    <p class="aviso aviso-filtro" id="publicacoes-filtro-aviso" hidden>Mostrando só as publicações <strong>aguardando triagem</strong>. <button type="button" class="botao-texto" data-acao="limpar-filtro-triagem">Ver todas</button></p>
     <div id="publicacoes-lista"><p class="carregando">Carregando…</p></div>
     <div id="publicacoes-vincular"></div>`;
 
@@ -116,7 +118,17 @@ export function montarPublicacoes(container, ctx, params = {}) {
   }
 
   function renderizar() {
-    const base = embutido ? publicacoes.filter((pub) => pub.cadastroId === params.cadastroId) : publicacoes;
+    const avisoFiltro = container.querySelector('#publicacoes-filtro-aviso');
+    if (avisoFiltro) avisoFiltro.hidden = filtroTriagem !== 'pendente';
+    let base = embutido ? publicacoes.filter((pub) => pub.cadastroId === params.cadastroId) : publicacoes;
+    if (filtroTriagem === 'pendente') {
+      base = base.filter((pub) => (pub.triagem || 'pendente') === 'pendente');
+      if (base.length === 0) {
+        listaEl.innerHTML = estadoVazio('Nenhuma publicação aguardando triagem.', 'A caixa de entrada está em dia.');
+        renderizarVincular();
+        return;
+      }
+    }
     if (base.length === 0) {
       listaEl.innerHTML = estadoVazio(
         'Caixa de entrada vazia.',
@@ -180,6 +192,11 @@ export function montarPublicacoes(container, ctx, params = {}) {
     const acao = botao.dataset.acao;
     if (acao === 'novo') {
       abrirForm(embutido ? { cadastroId: params.cadastroId } : {});
+      return;
+    }
+    if (acao === 'limpar-filtro-triagem') {
+      filtroTriagem = '';
+      renderizar();
       return;
     }
     const id = botao.closest('.item')?.dataset.id;

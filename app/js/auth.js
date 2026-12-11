@@ -7,6 +7,7 @@ import {
   createUserWithEmailAndPassword,
   updateProfile,
   signInWithPopup,
+  sendPasswordResetEmail,
   GoogleAuthProvider,
   signOut,
 } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
@@ -40,6 +41,11 @@ export async function entrarComGoogle() {
   return credencial.user;
 }
 
+// Envia o e-mail de redefinição de senha do Firebase Auth.
+export async function redefinirSenha(email) {
+  await sendPasswordResetEmail(auth, email);
+}
+
 export async function sair() {
   await signOut(auth);
 }
@@ -58,6 +64,7 @@ export function mensagemDeErro(erro) {
     'auth/popup-closed-by-user': 'A janela do Google foi fechada antes de concluir.',
     'auth/popup-blocked': 'O navegador bloqueou a janela do Google. Libere pop-ups e tente de novo.',
     'auth/network-request-failed': 'Falha de conexão. Verifique sua internet.',
+    'auth/missing-email': 'Informe o e-mail para receber o link de redefinição.',
   };
   return mensagens[erro?.code] || 'Algo deu errado. Tente de novo em instantes.';
 }

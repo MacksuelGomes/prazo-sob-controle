@@ -1,0 +1,367 @@
+/* Prazo sob Controle — identidade: azul-marinho profundo, dourado e branco.
+   Minimalista, alto contraste, sem gradientes nem grades de cartões. */
+
+:root {
+  --navy: #081426;
+  --navy-2: #0e2138;
+  --gold: #c9a227;
+  --gold-dark: #a96f12;
+  --white: #ffffff;
+  --ink: #14202e;
+  --muted: #5b6b7a;
+  --line: #d9e0e7;
+  --bg-soft: #f5f7fa;
+  --danger: #b3261e;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
+  color: var(--ink);
+  background: var(--white);
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ---------- Topo ---------- */
+
+.topo {
+  background: var(--navy);
+  color: var(--white);
+  padding: 16px 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.marca {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.marca-simbolo {
+  width: 22px;
+  height: 22px;
+  border: 3px solid var(--gold);
+  border-radius: 50%;
+  position: relative;
+  flex: none;
+}
+
+.marca-simbolo::before,
+.marca-simbolo::after {
+  content: "";
+  position: absolute;
+  background: var(--gold);
+  left: 50%;
+  top: 50%;
+  transform-origin: left center;
+}
+
+.marca-simbolo::before {
+  width: 7px;
+  height: 2px;
+  transform: translateY(-50%) rotate(-90deg);
+}
+
+.marca-simbolo::after {
+  width: 6px;
+  height: 2px;
+  transform: translateY(-50%) rotate(30deg);
+}
+
+.marca-nome {
+  font-size: 1.05rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.topo-assinatura {
+  color: var(--gold);
+  font-size: 0.85rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+/* ---------- Estrutura ---------- */
+
+.conteudo {
+  flex: 1;
+  width: 100%;
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 40px 24px 56px;
+}
+
+.tela h1 {
+  font-size: 1.7rem;
+  line-height: 1.25;
+  margin: 0 0 8px;
+  color: var(--navy);
+}
+
+.apoio {
+  color: var(--muted);
+  margin: 0 0 24px;
+  line-height: 1.55;
+}
+
+.bloco-estreito {
+  max-width: 420px;
+  margin: 0 auto;
+}
+
+.carregando {
+  color: var(--muted);
+  text-align: center;
+  padding: 48px 0;
+}
+
+.rodape {
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 0.85rem;
+  text-align: center;
+  padding: 18px 24px;
+}
+
+/* ---------- Aviso de configuração ---------- */
+
+.aviso {
+  border: 1px solid var(--gold);
+  border-left: 6px solid var(--gold);
+  background: #fdf8e7;
+  padding: 16px 18px;
+  margin-bottom: 32px;
+  line-height: 1.55;
+}
+
+.aviso code {
+  background: var(--white);
+  border: 1px solid var(--line);
+  padding: 1px 5px;
+  font-size: 0.9em;
+}
+
+/* ---------- Formulários ---------- */
+
+.abas {
+  display: flex;
+  border-bottom: 2px solid var(--line);
+  margin-bottom: 24px;
+}
+
+.aba {
+  flex: 1;
+  background: none;
+  border: none;
+  border-bottom: 3px solid transparent;
+  margin-bottom: -2px;
+  padding: 10px;
+  font-size: 1rem;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.aba.ativa {
+  color: var(--navy);
+  font-weight: 700;
+  border-bottom-color: var(--gold);
+}
+
+form label {
+  display: block;
+  font-weight: 600;
+  font-size: 0.92rem;
+  margin: 16px 0 6px;
+}
+
+form input,
+form select {
+  width: 100%;
+  padding: 11px 12px;
+  font-size: 1rem;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--white);
+  color: var(--ink);
+}
+
+form input:focus,
+form select:focus {
+  outline: 2px solid var(--gold);
+  outline-offset: 1px;
+  border-color: var(--gold-dark);
+}
+
+.botao {
+  display: block;
+  width: 100%;
+  padding: 12px;
+  margin-top: 22px;
+  font-size: 1rem;
+  font-weight: 700;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.botao-primario {
+  background: var(--navy);
+  color: var(--white);
+  border: 1px solid var(--navy);
+}
+
+.botao-primario:hover:not(:disabled) {
+  background: var(--navy-2);
+}
+
+.botao-secundario {
+  background: var(--white);
+  color: var(--navy);
+  border: 1px solid var(--navy);
+  width: auto;
+  margin-top: 0;
+  padding: 10px 22px;
+}
+
+#botao-google {
+  width: 100%;
+  margin-top: 0;
+}
+
+.botao:disabled,
+input:disabled,
+select:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.botao-texto {
+  background: none;
+  border: none;
+  color: var(--muted);
+  text-decoration: underline;
+  cursor: pointer;
+  padding: 8px 0;
+  margin-top: 14px;
+  font-size: 0.95rem;
+}
+
+.divisor {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--muted);
+  margin: 22px 0;
+  font-size: 0.9rem;
+}
+
+.divisor::before,
+.divisor::after {
+  content: "";
+  flex: 1;
+  border-top: 1px solid var(--line);
+}
+
+.erro {
+  color: var(--danger);
+  font-weight: 600;
+  margin: 18px 0 0;
+  line-height: 1.5;
+}
+
+/* ---------- Painel ---------- */
+
+.painel-cabecalho {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  border-bottom: 3px solid var(--gold);
+  padding-bottom: 18px;
+  margin-bottom: 28px;
+}
+
+.painel-cabecalho .apoio {
+  margin-bottom: 0;
+}
+
+.separador {
+  margin: 0 6px;
+}
+
+.contadores {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  margin: 0;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+
+.contador {
+  padding: 20px 16px;
+  border-left: 1px solid var(--line);
+}
+
+.contador:first-child {
+  border-left: none;
+  padding-left: 0;
+}
+
+.contador dt {
+  color: var(--muted);
+  font-size: 0.88rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.contador dd {
+  margin: 6px 0 0;
+  font-size: 2.4rem;
+  font-weight: 700;
+  color: var(--navy);
+  line-height: 1;
+}
+
+.contador-alerta dd {
+  color: var(--danger);
+}
+
+.vazio {
+  background: var(--bg-soft);
+  border-left: 6px solid var(--gold);
+  padding: 18px 20px;
+  margin-top: 28px;
+  line-height: 1.6;
+}
+
+.vazio p {
+  margin: 0 0 6px;
+}
+
+.vazio p:last-child {
+  margin-bottom: 0;
+}
+
+@media (max-width: 640px) {
+  .contadores {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .contador {
+    border-left: none;
+    padding-left: 0;
+  }
+
+  .topo-assinatura {
+    display: none;
+  }
+}

@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Prazo sob Controle</title>
+  <meta name="description" content="Controle de prazos para equipes pequenas que vivem de vencimento.">
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+  <header class="topo">
+    <div class="marca">
+      <span class="marca-simbolo" aria-hidden="true"></span>
+      <span class="marca-nome">Prazo sob Controle</span>
+    </div>
+    <span class="topo-assinatura">Ascensão Empreendedora</span>
+  </header>
+
+  <main class="conteudo">
+    <!-- Aviso quando o firebaseConfig ainda é o placeholder -->
+    <div id="aviso-config" class="aviso" hidden>
+      <strong>Configuração pendente.</strong>
+      O projeto Firebase ainda não foi conectado a este app.
+      Cole o <code>firebaseConfig</code> real em <code>js/firebase-config.js</code>
+      e recarregue a página. Veja o passo a passo no <code>README.md</code>.
+    </div>
+
+    <!-- Carregando -->
+    <section id="tela-carregando" class="tela">
+      <p class="carregando">Carregando…</p>
+    </section>
+
+    <!-- Login / cadastro -->
+    <section id="tela-acesso" class="tela" hidden>
+      <div class="bloco bloco-estreito">
+        <h1>Seus prazos não precisam morar na sua memória.</h1>
+        <p class="apoio">Entre para ver o painel da sua empresa.</p>
+
+        <div class="abas" role="tablist">
+          <button id="aba-login" class="aba ativa" type="button">Entrar</button>
+          <button id="aba-cadastro" class="aba" type="button">Criar conta</button>
+        </div>
+
+        <form id="form-login" novalidate>
+          <label for="login-email">E-mail</label>
+          <input id="login-email" type="email" autocomplete="email" required>
+          <label for="login-senha">Senha</label>
+          <input id="login-senha" type="password" autocomplete="current-password" required>
+          <button class="botao botao-primario" type="submit">Entrar</button>
+        </form>
+
+        <form id="form-cadastro" hidden novalidate>
+          <label for="cadastro-nome">Seu nome</label>
+          <input id="cadastro-nome" type="text" autocomplete="name" required>
+          <label for="cadastro-email">E-mail</label>
+          <input id="cadastro-email" type="email" autocomplete="email" required>
+          <label for="cadastro-senha">Senha</label>
+          <input id="cadastro-senha" type="password" autocomplete="new-password" minlength="6" required>
+          <button class="botao botao-primario" type="submit">Criar conta</button>
+        </form>
+
+        <div class="divisor"><span>ou</span></div>
+        <button id="botao-google" class="botao botao-secundario" type="button">
+          Continuar com o Google
+        </button>
+
+        <p id="erro-acesso" class="erro" role="alert" hidden></p>
+      </div>
+    </section>
+
+    <!-- Criar empresa -->
+    <section id="tela-empresa" class="tela" hidden>
+      <div class="bloco bloco-estreito">
+        <h1>Crie o ambiente da sua empresa</h1>
+        <p class="apoio">
+          Cada empresa tem seu espaço isolado: cadastros, prazos e pautas
+          só da sua equipe. Você entra como dono e convida o time depois.
+        </p>
+
+        <form id="form-empresa" novalidate>
+          <label for="empresa-usuario-nome">Seu nome</label>
+          <input id="empresa-usuario-nome" type="text" autocomplete="name" required>
+          <label for="empresa-nome">Nome da empresa</label>
+          <input id="empresa-nome" type="text" autocomplete="organization" required>
+          <label for="empresa-segmento">Segmento</label>
+          <select id="empresa-segmento" required></select>
+          <button class="botao botao-primario" type="submit">Criar empresa</button>
+        </form>
+
+        <p id="erro-empresa" class="erro" role="alert" hidden></p>
+        <button id="botao-sair-empresa" class="botao-texto" type="button">Sair</button>
+      </div>
+    </section>
+
+    <!-- Painel -->
+    <section id="tela-painel" class="tela" hidden>
+      <div class="painel-cabecalho">
+        <div>
+          <h1 id="painel-empresa">Minha empresa</h1>
+          <p class="apoio">
+            <span id="painel-segmento"></span>
+            <span class="separador" aria-hidden="true">·</span>
+            <span id="painel-usuario"></span>
+          </p>
+        </div>
+        <button id="botao-sair-painel" class="botao botao-secundario" type="button">Sair</button>
+      </div>
+
+      <p id="erro-painel" class="erro" role="alert" hidden></p>
+
+      <dl class="contadores">
+        <div class="contador contador-alerta">
+          <dt>Prazos vencidos</dt>
+          <dd id="contador-vencidos">–</dd>
+        </div>
+        <div class="contador">
+          <dt>Vencem hoje</dt>
+          <dd id="contador-hoje">–</dd>
+        </div>
+        <div class="contador">
+          <dt>Próximos 7 dias</dt>
+          <dd id="contador-sete-dias">–</dd>
+        </div>
+        <div class="contador">
+          <dt>Pautas da semana</dt>
+          <dd id="contador-pautas">–</dd>
+        </div>
+      </dl>
+
+      <div id="painel-vazio" class="vazio" hidden>
+        <p><strong>Nada por aqui ainda.</strong></p>
+        <p>
+          Quando os primeiros cadastros, prazos e pautas entrarem,
+          este painel mostra o que vence, o que travou e o que falta conferir.
+        </p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="rodape">
+    Prazo sob Controle · Ascensão Empreendedora
+  </footer>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

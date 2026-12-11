@@ -1,8 +1,8 @@
-// Prazo sob Controle — ponto de entrada do app.
-// Troca de telas conforme o estado de autenticação:
+// Prazo sob Controle — ponto de entrada e roteador do app.
+// Telas conforme o estado de autenticação:
 //   sem login            -> login / cadastro
 //   logado sem empresa   -> criar empresa
-//   logado com empresa   -> painel
+//   logado com empresa   -> área logada com navegação por módulos
 
 import { configPendente } from './firebase-config.js';
 import {
@@ -18,10 +18,24 @@ import {
   buscarPerfil,
   buscarEmpresa,
   criarEmpresa,
+  listarMembros,
   rotuloSegmento,
   rotuloPapel,
+  rotuloCadastro,
 } from './empresa.js';
-import { carregarResumo } from './painel.js';
+import { montarPainel } from './painel.js';
+import { montarCadastros } from './cadastros.js';
+import { montarPrazos } from './prazos.js';
+import { montarPautas } from './pautas.js';
+import { montarPublicacoes } from './publicacoes.js';
+import { montarDocumentos } from './documentos.js';
+import { montarCalendario } from './calendario.js';
+import { montarEquipe } from './equipe.js';
+import { montarImportacao } from './importacao.js';
+import { montarHistorico, montarAlertas } from './historico.js';
+import { montarCompleto, MODULOS_COMPLETO } from './completo.js';
+import { montarConfiguracoes } from './configuracoes.js';
+import { esc, fecharModal } from './ui.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -29,16 +43,49 @@ const telas = {
   carregando: $('tela-carregando'),
   acesso: $('tela-acesso'),
   empresa: $('tela-empresa'),
-  painel: $('tela-painel'),
+  app: $('tela-app'),
 };
 
 let usuarioAtual = null;
 let perfilAtual = null;
+let empresaAtual = null;
+let membrosAtuais = [];
+let moduloAtual = 'painel';
+let desmontarModulo = null;
+
+// Definição dos módulos da navegação. `somenteJuridico` esconde o item
+// fora do segmento jurídico; `completo` marca o selo do plano.
+function definicaoModulos() {
+  const rotulos = rotuloCadastro(empresaAtual?.segmento);
+  return [
+    { chave: 'painel', rotulo: 'Painel', montar: montarPainel },
+    { chave: 'cadastros', rotulo: rotulos.plural, montar: montarCadastros },
+    { chave: 'prazos', rotulo: 'Prazos', montar: montarPrazos },
+    { chave: 'pautas', rotulo: 'Pautas', montar: montarPautas },
+    { chave: 'publicacoes', rotulo: 'Publicações', montar: montarPublicacoes, somenteJuridico: true },
+    { chave: 'documentos', rotulo: 'Documentos', montar: montarDocumentos },
+    { chave: 'calendario', rotulo: 'Calendário', montar: montarCalendario },
+    { chave: 'equipe', rotulo: 'Equipe', montar: montarEquipe },
+    { chave: 'importacao', rotulo: 'Importação', montar: montarImportacao },
+    { chave: 'historico', rotulo: 'Histórico', montar: montarHistorico },
+    { chave: 'alertas', rotulo: 'Alertas', montar: montarAlertas },
+    ...Object.entries(MODULOS_COMPLETO).map(([chave, modulo]) => ({
+      chave,
+      rotulo: modulo.titulo,
+      montar: montarCompleto(chave),
+      completo: true,
+    })),
+    { chave: 'configuracoes', rotulo: 'Configurações', montar: montarConfiguracoes },
+  ].filter(
+    (modulo) => !modulo.somenteJuridico || empresaAtual?.segmento === 'juridico'
+  );
+}
 
 function mostrarTela(nome) {
   Object.entries(telas).forEach(([chave, el]) => {
     el.hidden = chave !== nome;
   });
+  document.body.classList.toggle('logado', nome === 'app');
 }
 
 function mostrarErro(id, mensagem) {
@@ -51,6 +98,89 @@ function travarFormulario(form, travar) {
   form.querySelectorAll('button, input, select').forEach((el) => {
     el.disabled = travar;
   });
+}
+
+// ---------- Contexto compartilhado com os módulos ----------
+
+function contexto() {
+  return {
+    empresaId: perfilAtual.empresaId,
+    empresa: empresaAtual,
+    perfil: perfilAtual,
+    usuario: usuarioAtual,
+    membros: membrosAtuais,
+    podeEscrever: perfilAtual.papel !== 'leitura' && perfilAtual.ativo !== false,
+    navegar,
+    sair,
+    recarregarEmpresa,
+  };
+}
+
+function navegar(chave, params = {}) {
+  const modulos = definicaoModulos();
+  const modulo = modulos.find((m) => m.chave === chave) || modulos[0];
+  moduloAtual = modulo.chave;
+  fecharModal();
+  if (desmontarModulo) {
+    try { desmontarModulo(); } catch (erro) { console.warn(erro); }
+    desmontarModulo = null;
+  }
+  document.querySelectorAll('#navegacao .nav-item').forEach((item) => {
+    item.classList.toggle('ativo', item.dataset.modulo === modulo.chave);
+  });
+  const container = $('modulo-conteudo');
+  container.innerHTML = '';
+  desmontarModulo = modulo.montar(container, contexto(), params) || null;
+  window.scrollTo({ top: 0 });
+}
+
+function renderizarNavegacao() {
+  const nav = $('navegacao');
+  nav.innerHTML = definicaoModulos()
+    .map(
+      (modulo) => `
+      <button type="button" class="nav-item ${modulo.chave === moduloAtual ? 'ativo' : ''}"
+        data-modulo="${modulo.chave}">
+        <span>${esc(modulo.rotulo)}</span>
+        ${modulo.completo ? '<span class="nav-selo">Completo</span>' : ''}
+      </button>`
+    )
+    .join('');
+}
+
+$('navegacao').addEventListener('click', (evento) => {
+  const item = evento.target.closest('[data-modulo]');
+  if (item) navegar(item.dataset.modulo);
+});
+
+async function recarregarEmpresa() {
+  empresaAtual = await buscarEmpresa(perfilAtual.empresaId);
+  membrosAtuais = await listarMembros(perfilAtual.empresaId).catch(() => membrosAtuais);
+  preencherCabecalho();
+  renderizarNavegacao();
+  navegar(moduloAtual);
+}
+
+function preencherCabecalho() {
+  $('app-empresa').textContent = empresaAtual?.nome || 'Minha empresa';
+  $('app-segmento').textContent = rotuloSegmento(empresaAtual?.segmento);
+  $('app-plano').textContent = `plano ${empresaAtual?.plano || 'essencial'}`;
+  $('app-usuario').textContent =
+    `${perfilAtual.nome || perfilAtual.email} · ${rotuloPapel(perfilAtual.papel)}`;
+}
+
+async function abrirApp() {
+  mostrarTela('carregando');
+  const [empresa, membros] = await Promise.all([
+    buscarEmpresa(perfilAtual.empresaId),
+    listarMembros(perfilAtual.empresaId).catch(() => []),
+  ]);
+  empresaAtual = empresa;
+  membrosAtuais = membros;
+  preencherCabecalho();
+  renderizarNavegacao();
+  mostrarTela('app');
+  navegar('painel');
 }
 
 // ---------- Acesso: login / cadastro ----------
@@ -74,7 +204,6 @@ $('form-login').addEventListener('submit', async (evento) => {
   travarFormulario(form, true);
   try {
     await entrarComEmail($('login-email').value.trim(), $('login-senha').value);
-    // A troca de tela acontece no observarAuth.
   } catch (erro) {
     mostrarErro('erro-acesso', mensagemDeErro(erro));
   } finally {
@@ -144,38 +273,7 @@ $('form-empresa').addEventListener('submit', async (evento) => {
 });
 
 $('botao-sair-empresa').addEventListener('click', () => sair());
-$('botao-sair-painel').addEventListener('click', () => sair());
-
-// ---------- Painel ----------
-
-async function abrirPainel(perfil) {
-  mostrarTela('painel');
-  $('painel-empresa').textContent = 'Carregando…';
-  $('painel-usuario').textContent = '';
-  mostrarErro('erro-painel', '');
-
-  try {
-    const [empresa, resumo] = await Promise.all([
-      buscarEmpresa(perfil.empresaId),
-      carregarResumo(perfil.empresaId),
-    ]);
-
-    $('painel-empresa').textContent = empresa?.nome || 'Minha empresa';
-    $('painel-segmento').textContent = rotuloSegmento(empresa?.segmento);
-    $('painel-usuario').textContent =
-      `${perfil.nome || perfil.email} · ${rotuloPapel(perfil.papel)}`;
-
-    $('contador-vencidos').textContent = resumo.vencidos;
-    $('contador-hoje').textContent = resumo.vencemHoje;
-    $('contador-sete-dias').textContent = resumo.proximosSeteDias;
-    $('contador-pautas').textContent = resumo.pautasDaSemana;
-
-    $('painel-vazio').hidden = !(resumo.totalPrazos === 0 && resumo.totalPautas === 0);
-  } catch (erro) {
-    console.error(erro);
-    mostrarErro('erro-painel', 'Não foi possível carregar o painel. Recarregue a página.');
-  }
-}
+$('botao-sair-app').addEventListener('click', () => sair());
 
 // ---------- Roteamento por estado de autenticação ----------
 
@@ -184,6 +282,11 @@ async function rotear(usuario) {
 
   if (!usuario) {
     perfilAtual = null;
+    empresaAtual = null;
+    if (desmontarModulo) {
+      try { desmontarModulo(); } catch (erro) { console.warn(erro); }
+      desmontarModulo = null;
+    }
     mostrarTela('acesso');
     return;
   }
@@ -197,13 +300,12 @@ async function rotear(usuario) {
   }
 
   if (!perfilAtual || !perfilAtual.empresaId) {
-    // Logado, mas ainda sem empresa: completa o cadastro.
     $('empresa-usuario-nome').value = usuario.displayName || '';
     mostrarTela('empresa');
     return;
   }
 
-  await abrirPainel(perfilAtual);
+  await abrirApp();
 }
 
 // ---------- Início ----------

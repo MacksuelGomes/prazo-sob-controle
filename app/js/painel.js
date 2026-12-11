@@ -4,6 +4,7 @@
 import {
   collection,
   getDocs,
+  onSnapshot,
 } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 import { db } from './firebase-config.js';
 
@@ -32,6 +33,13 @@ export async function carregarResumo(empresaId) {
     getDocs(collection(db, 'empresas', empresaId, 'prazos')),
     getDocs(collection(db, 'empresas', empresaId, 'pautas')),
   ]);
+  return calcularResumo(
+    prazosSnap.docs.map((d) => d.data()),
+    pautasSnap.docs.map((d) => d.data())
+  );
+}
+
+export function calcularResumo(prazos, pautas) {
 
   const hoje = inicioDoDia(new Date());
   const amanha = new Date(hoje);
@@ -55,8 +63,7 @@ export async function carregarResumo(empresaId) {
     totalPautas: 0,
   };
 
-  prazosSnap.forEach((docSnap) => {
-    const prazo = docSnap.data();
+  prazos.forEach((prazo) => {
     if (STATUS_ENCERRADOS.includes(prazo.status)) return;
     const dataFatal = paraData(prazo.dataFatal);
     if (!dataFatal) return;
@@ -66,8 +73,7 @@ export async function carregarResumo(empresaId) {
     else if (dataFatal <= emSeteDias) resumo.proximosSeteDias += 1;
   });
 
-  pautasSnap.forEach((docSnap) => {
-    const pauta = docSnap.data();
+  pautas.forEach((pauta) => {
     const dataHora = paraData(pauta.dataHora);
     if (!dataHora) return;
     resumo.totalPautas += 1;
@@ -77,4 +83,82 @@ export async function carregarResumo(empresaId) {
   });
 
   return resumo;
+}
+
+// Monta a tela do painel com contadores em tempo real.
+export function montarPainel(container, ctx) {
+  container.innerHTML = `
+    <div class="modulo-cabecalho">
+      <div>
+        <h1>Painel</h1>
+        <p class="apoio">O que vence, o que travou e o que falta conferir — atualizado em tempo real.</p>
+      </div>
+    </div>
+    <dl class="contadores">
+      <div class="contador contador-alerta">
+        <dt>Prazos vencidos</dt>
+        <dd id="contador-vencidos">–</dd>
+      </div>
+      <div class="contador">
+        <dt>Vencem hoje</dt>
+        <dd id="contador-hoje">–</dd>
+      </div>
+      <div class="contador">
+        <dt>Próximos 7 dias</dt>
+        <dd id="contador-sete-dias">–</dd>
+      </div>
+      <div class="contador">
+        <dt>Pautas da semana</dt>
+        <dd id="contador-pautas">–</dd>
+      </div>
+    </dl>
+    <div id="painel-vazio" class="vazio" hidden>
+      <p><strong>Nada por aqui ainda.</strong></p>
+      <p>Comece pelos cadastros e lance os primeiros prazos e pautas nos módulos ao lado.</p>
+    </div>
+    <div class="painel-atalhos">
+      <button type="button" class="botao-mini botao-mini-destaque" data-ir="prazos">Ver prazos</button>
+      <button type="button" class="botao-mini" data-ir="calendario">Abrir calendário</button>
+      <button type="button" class="botao-mini" data-ir="alertas">Resumo do dia</button>
+    </div>`;
+
+  container.addEventListener('click', (evento) => {
+    const botao = evento.target.closest('[data-ir]');
+    if (botao) ctx.navegar(botao.dataset.ir);
+  });
+
+  let prazos = [];
+  let pautas = [];
+
+  function renderizar() {
+    const resumo = calcularResumo(prazos, pautas);
+    container.querySelector('#contador-vencidos').textContent = resumo.vencidos;
+    container.querySelector('#contador-hoje').textContent = resumo.vencemHoje;
+    container.querySelector('#contador-sete-dias').textContent = resumo.proximosSeteDias;
+    container.querySelector('#contador-pautas').textContent = resumo.pautasDaSemana;
+    container.querySelector('#painel-vazio').hidden =
+      !(resumo.totalPrazos === 0 && resumo.totalPautas === 0);
+  }
+
+  const cancelarPrazos = onSnapshot(
+    collection(db, 'empresas', ctx.empresaId, 'prazos'),
+    (snap) => {
+      prazos = snap.docs.map((d) => d.data());
+      renderizar();
+    },
+    (erro) => console.error(erro)
+  );
+  const cancelarPautas = onSnapshot(
+    collection(db, 'empresas', ctx.empresaId, 'pautas'),
+    (snap) => {
+      pautas = snap.docs.map((d) => d.data());
+      renderizar();
+    },
+    (erro) => console.error(erro)
+  );
+
+  return () => {
+    cancelarPrazos();
+    cancelarPautas();
+  };
 }

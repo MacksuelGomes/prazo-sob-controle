@@ -365,3 +365,702 @@ select:disabled {
     display: none;
   }
 }
+
+/* ---------- Área logada: navegação lateral + módulo ---------- */
+
+body.logado .conteudo {
+  max-width: 1240px;
+  padding-top: 0;
+}
+
+.tela-app {
+  display: grid;
+  grid-template-columns: 240px 1fr;
+  gap: 0;
+  align-items: start;
+}
+
+.lateral {
+  background: var(--navy);
+  color: var(--white);
+  padding: 24px 18px;
+  min-height: calc(100vh - 120px);
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.lateral-empresa-nome {
+  font-weight: 700;
+  font-size: 1.05rem;
+  margin: 0 0 4px;
+}
+
+.lateral-empresa-meta {
+  color: var(--gold);
+  font-size: 0.85rem;
+  margin: 0 0 4px;
+}
+
+.lateral-usuario {
+  color: #b9c6d4;
+  font-size: 0.88rem;
+  margin: 0 0 22px;
+}
+
+.navegacao {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+}
+
+.nav-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  background: none;
+  border: none;
+  border-left: 3px solid transparent;
+  color: #d7e1ec;
+  text-align: left;
+  padding: 9px 10px;
+  font-size: 0.97rem;
+  cursor: pointer;
+  border-radius: 0 4px 4px 0;
+}
+
+.nav-item:hover {
+  background: var(--navy-2);
+  color: var(--white);
+}
+
+.nav-item.ativo {
+  background: var(--navy-2);
+  color: var(--white);
+  font-weight: 700;
+  border-left-color: var(--gold);
+}
+
+.nav-selo {
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--navy);
+  background: var(--gold);
+  padding: 2px 6px;
+  border-radius: 3px;
+}
+
+.lateral-sair {
+  color: #b9c6d4;
+  text-align: left;
+  margin-top: 18px;
+}
+
+.modulo {
+  padding: 32px 36px 48px;
+  min-width: 0;
+}
+
+.modulo-cabecalho {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  border-bottom: 3px solid var(--gold);
+  padding-bottom: 16px;
+  margin-bottom: 22px;
+}
+
+.modulo-cabecalho h1 {
+  margin-bottom: 4px;
+}
+
+.modulo-cabecalho .apoio {
+  margin-bottom: 0;
+  max-width: 640px;
+}
+
+.botao-novo {
+  width: auto;
+  margin-top: 0;
+  padding: 11px 20px;
+  white-space: nowrap;
+}
+
+.subtitulo {
+  color: var(--navy);
+  font-size: 1.2rem;
+  margin: 34px 0 10px;
+}
+
+.resumo-titulo {
+  color: var(--navy);
+  font-size: 1.02rem;
+  margin: 26px 0 8px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* ---------- Toolbar, listas e itens ---------- */
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 18px;
+  flex-wrap: wrap;
+}
+
+.toolbar input[type="search"] {
+  flex: 1;
+  min-width: 220px;
+  padding: 11px 12px;
+  font-size: 1rem;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+}
+
+.toolbar select {
+  padding: 11px 12px;
+  font-size: 1rem;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--white);
+}
+
+.toolbar-rotulo {
+  font-weight: 600;
+  font-size: 0.92rem;
+}
+
+.lista {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.item {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 14px;
+  border-bottom: 1px solid var(--line);
+  border-left: 5px solid transparent;
+}
+
+.item-corpo {
+  min-width: 0;
+}
+
+.item-titulo {
+  font-weight: 700;
+  color: var(--navy);
+  margin: 0 0 5px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.item-meta {
+  color: var(--muted);
+  margin: 0 0 4px;
+  display: flex;
+  gap: 14px;
+  flex-wrap: wrap;
+  font-size: 0.94rem;
+  line-height: 1.5;
+}
+
+.item-texto {
+  color: var(--ink);
+  margin: 6px 0 0;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.item-passado {
+  opacity: 0.62;
+}
+
+.mono {
+  font-family: Consolas, "Liberation Mono", monospace;
+  font-size: 0.92em;
+}
+
+.alerta-texto {
+  color: var(--gold-dark);
+  font-weight: 600;
+}
+
+.urgencia-vencido {
+  border-left-color: var(--danger);
+  background: #fdf1f0;
+}
+
+.urgencia-proximo {
+  border-left-color: var(--gold);
+  background: #fdf8e7;
+}
+
+.urgencia-ok {
+  border-left-color: var(--line);
+}
+
+.item-acoes {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.item-acoes-equipe select {
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--white);
+}
+
+.botao-mini {
+  background: var(--white);
+  color: var(--navy);
+  border: 1px solid var(--navy);
+  border-radius: 4px;
+  padding: 8px 13px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.botao-mini:hover:not(:disabled) {
+  background: var(--bg-soft);
+}
+
+.botao-mini-destaque {
+  background: var(--navy);
+  color: var(--white);
+}
+
+.botao-mini-destaque:hover:not(:disabled) {
+  background: var(--navy-2);
+}
+
+.botao-mini-perigo {
+  color: var(--danger);
+  border-color: var(--danger);
+}
+
+.badge {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  padding: 3px 8px;
+  border-radius: 3px;
+  background: var(--bg-soft);
+  color: var(--muted);
+  border: 1px solid var(--line);
+}
+
+.badge-destaque {
+  background: var(--gold);
+  border-color: var(--gold);
+  color: var(--navy);
+}
+
+.badge-status-pendente,
+.badge-triagem-pendente {
+  background: #fdf1f0;
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+.badge-status-conferido,
+.badge-triagem-prazo,
+.badge-triagem-pauta {
+  background: #fdf8e7;
+  border-color: var(--gold);
+  color: var(--gold-dark);
+}
+
+.badge-status-concluido,
+.badge-triagem-ciencia {
+  background: #eef4ee;
+  border-color: #9db89d;
+  color: #33691e;
+}
+
+/* ---------- Checklist de pauta ---------- */
+
+.checklist {
+  margin-top: 10px;
+}
+
+.checklist-titulo {
+  font-weight: 600;
+  font-size: 0.9rem;
+  color: var(--navy);
+  margin: 0 0 6px;
+}
+
+.checklist-item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 4px 0;
+  cursor: pointer;
+  font-weight: 400;
+  margin: 0;
+}
+
+.checklist-item input {
+  width: 17px;
+  height: 17px;
+  accent-color: var(--navy);
+  flex: none;
+}
+
+.checklist-item .feito {
+  text-decoration: line-through;
+  color: var(--muted);
+}
+
+/* ---------- Modal e toast ---------- */
+
+.modal-fundo {
+  position: fixed;
+  inset: 0;
+  background: rgba(8, 20, 38, 0.62);
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 36px 16px;
+  overflow-y: auto;
+  z-index: 50;
+}
+
+.modal {
+  background: var(--white);
+  border-top: 5px solid var(--gold);
+  width: 100%;
+  max-width: 560px;
+  padding: 26px 28px 28px;
+  border-radius: 4px;
+}
+
+.modal h2 {
+  color: var(--navy);
+  margin: 0 0 6px;
+  font-size: 1.35rem;
+}
+
+.modal textarea,
+.bloco-form textarea {
+  width: 100%;
+  padding: 11px 12px;
+  font-size: 1rem;
+  font-family: inherit;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  resize: vertical;
+}
+
+.modal textarea:focus {
+  outline: 2px solid var(--gold);
+  outline-offset: 1px;
+  border-color: var(--gold-dark);
+}
+
+.modal-acoes {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: 26px;
+}
+
+.modal-acoes .botao {
+  width: auto;
+  margin-top: 0;
+  padding: 11px 22px;
+}
+
+.botao-perigo {
+  background: var(--danger);
+  color: var(--white);
+  border: 1px solid var(--danger);
+}
+
+.dica {
+  color: var(--muted);
+  font-size: 0.88rem;
+  margin: 5px 0 0;
+  line-height: 1.5;
+}
+
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 26px;
+  transform: translate(-50%, 16px);
+  background: var(--navy);
+  color: var(--white);
+  border-left: 5px solid var(--gold);
+  padding: 13px 20px;
+  border-radius: 4px;
+  font-weight: 600;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s ease, transform 0.2s ease;
+  z-index: 60;
+  max-width: calc(100vw - 32px);
+}
+
+.toast.visivel {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+.toast-erro {
+  border-left-color: var(--danger);
+}
+
+/* ---------- Formulários de bloco (alertas, configurações) ---------- */
+
+.bloco-form {
+  max-width: 520px;
+}
+
+.bloco-form .botao-primario {
+  width: auto;
+  padding: 12px 24px;
+}
+
+.bloco-form .checklist-item {
+  margin-top: 16px;
+}
+
+.config-plano {
+  margin: 6px 0 0;
+  font-size: 1.02rem;
+}
+
+.config-sair {
+  margin-top: 36px;
+  border-top: 1px solid var(--line);
+  padding-top: 22px;
+}
+
+.painel-atalhos {
+  display: flex;
+  gap: 10px;
+  margin-top: 26px;
+  flex-wrap: wrap;
+}
+
+.aviso-ia {
+  margin-bottom: 22px;
+}
+
+.lista-simples {
+  line-height: 1.7;
+  padding-left: 20px;
+  margin: 8px 0;
+}
+
+.lista-completa li {
+  margin-bottom: 6px;
+}
+
+/* ---------- Calendário ---------- */
+
+.calendario-topo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin-bottom: 10px;
+}
+
+.calendario-titulo {
+  color: var(--navy);
+  font-size: 1.3rem;
+  margin: 0;
+  text-transform: capitalize;
+}
+
+.calendario-legenda {
+  display: flex;
+  gap: 18px;
+  color: var(--muted);
+  font-size: 0.88rem;
+  margin-bottom: 14px;
+  flex-wrap: wrap;
+}
+
+.ponto {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  margin-right: 5px;
+}
+
+.ponto-prazo { background: var(--gold-dark); }
+.ponto-vencido { background: var(--danger); }
+.ponto-pauta { background: var(--navy); }
+
+.calendario-grade {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  border-top: 1px solid var(--line);
+  border-left: 1px solid var(--line);
+}
+
+.calendario-semana {
+  padding: 8px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+  border-right: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  background: var(--bg-soft);
+}
+
+.calendario-dia {
+  min-height: 76px;
+  padding: 8px;
+  border: none;
+  border-right: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  background: var(--white);
+  text-align: left;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font: inherit;
+}
+
+.calendario-dia:hover {
+  background: var(--bg-soft);
+}
+
+.calendario-dia.vazio-dia {
+  background: var(--bg-soft);
+  cursor: default;
+}
+
+.calendario-dia.hoje .calendario-numero {
+  background: var(--navy);
+  color: var(--white);
+}
+
+.calendario-dia.selecionado {
+  outline: 2px solid var(--gold);
+  outline-offset: -2px;
+}
+
+.calendario-dia.com-vencido {
+  background: #fdf1f0;
+}
+
+.calendario-numero {
+  font-weight: 700;
+  color: var(--navy);
+  width: 26px;
+  height: 26px;
+  line-height: 26px;
+  text-align: center;
+  border-radius: 50%;
+}
+
+.calendario-pontos {
+  display: flex;
+  gap: 2px;
+}
+
+.calendario-contagem {
+  color: var(--muted);
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+/* ---------- Importação ---------- */
+
+.modelo-csv {
+  background: var(--navy);
+  color: #e8eef5;
+  padding: 16px 18px;
+  border-radius: 4px;
+  overflow-x: auto;
+  font-size: 0.88rem;
+  line-height: 1.6;
+  margin: 0 0 14px;
+}
+
+.botao-arquivo {
+  display: inline-block;
+}
+
+.botao-importar {
+  width: auto;
+  padding: 12px 24px;
+}
+
+/* ---------- Responsivo ---------- */
+
+@media (max-width: 860px) {
+  .tela-app {
+    grid-template-columns: 1fr;
+  }
+
+  .lateral {
+    min-height: 0;
+    position: static;
+    padding: 18px;
+  }
+
+  .navegacao {
+    flex-direction: row;
+    overflow-x: auto;
+    padding-bottom: 6px;
+  }
+
+  .nav-item {
+    white-space: nowrap;
+    border-left: none;
+    border-bottom: 3px solid transparent;
+    border-radius: 4px 4px 0 0;
+  }
+
+  .nav-item.ativo {
+    border-bottom-color: var(--gold);
+  }
+
+  .modulo {
+    padding: 24px 18px 40px;
+  }
+
+  .item {
+    flex-direction: column;
+  }
+
+  .item-acoes {
+    justify-content: flex-start;
+  }
+
+  .calendario-dia {
+    min-height: 56px;
+    padding: 5px;
+  }
+}

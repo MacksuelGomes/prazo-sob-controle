@@ -92,48 +92,22 @@
       </div>
     </section>
 
-    <!-- Painel -->
-    <section id="tela-painel" class="tela" hidden>
-      <div class="painel-cabecalho">
-        <div>
-          <h1 id="painel-empresa">Minha empresa</h1>
-          <p class="apoio">
-            <span id="painel-segmento"></span>
+    <!-- Área logada: navegação + módulos -->
+    <section id="tela-app" class="tela tela-app" hidden>
+      <aside class="lateral">
+        <div class="lateral-empresa">
+          <p class="lateral-empresa-nome" id="app-empresa">Minha empresa</p>
+          <p class="lateral-empresa-meta">
+            <span id="app-segmento"></span>
             <span class="separador" aria-hidden="true">·</span>
-            <span id="painel-usuario"></span>
+            <span id="app-plano"></span>
           </p>
+          <p class="lateral-usuario" id="app-usuario"></p>
         </div>
-        <button id="botao-sair-painel" class="botao botao-secundario" type="button">Sair</button>
-      </div>
-
-      <p id="erro-painel" class="erro" role="alert" hidden></p>
-
-      <dl class="contadores">
-        <div class="contador contador-alerta">
-          <dt>Prazos vencidos</dt>
-          <dd id="contador-vencidos">–</dd>
-        </div>
-        <div class="contador">
-          <dt>Vencem hoje</dt>
-          <dd id="contador-hoje">–</dd>
-        </div>
-        <div class="contador">
-          <dt>Próximos 7 dias</dt>
-          <dd id="contador-sete-dias">–</dd>
-        </div>
-        <div class="contador">
-          <dt>Pautas da semana</dt>
-          <dd id="contador-pautas">–</dd>
-        </div>
-      </dl>
-
-      <div id="painel-vazio" class="vazio" hidden>
-        <p><strong>Nada por aqui ainda.</strong></p>
-        <p>
-          Quando os primeiros cadastros, prazos e pautas entrarem,
-          este painel mostra o que vence, o que travou e o que falta conferir.
-        </p>
-      </div>
+        <nav class="navegacao" id="navegacao" aria-label="Módulos do sistema"></nav>
+        <button id="botao-sair-app" class="botao-texto lateral-sair" type="button">Sair</button>
+      </aside>
+      <div class="modulo" id="modulo-conteudo"></div>
     </section>
   </main>
 

@@ -65,3 +65,20 @@ Depois abra <http://localhost:8000>.
 - Um usuário pertence a uma empresa (troca de empresa é fase 2).
 - Convites, cadastros, lançamento de prazos/pautas e alertas são as
   próximas etapas do cronograma da arquitetura.
+
+## Módulos (área logada)
+
+Painel (contadores em tempo real), Cadastros (rótulo por segmento; CNJ
+validado no jurídico), Prazos (margem interna, conferir registrado),
+Pautas (checklist de preparo), Publicações (só jurídico; triagem vira
+prazo/pauta/ciência), Documentos (validade), Calendário mensal, Equipe
+(papéis e convites registrados — aceite automático é a próxima etapa),
+Importação CSV (cadastros e prazos, com prévia e linhas puladas),
+Histórico/auditoria, Alertas (preferências salvas + resumo do dia na
+tela; envio por e-mail depende de backend) e Configurações.
+Financeiro, Relatórios, Portal do cliente e IA de triagem são telas do
+plano Completo, ainda sem funcionalidade.
+
+Papel `leitura` não vê botões de escrita (as regras do Firestore também
+bloqueiam). Toda criação/edição/exclusão/conferência grava em
+`empresas/{empresaId}/historico`.

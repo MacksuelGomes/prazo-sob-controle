@@ -1,0 +1,262 @@
+// Módulo Prazos — data fatal, margem interna, conferência registrada.
+// Coleção: empresas/{empresaId}/prazos
+
+import {
+  doc,
+  addDoc,
+  updateDoc,
+  deleteDoc,
+  onSnapshot,
+  serverTimestamp,
+} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+import { db } from './firebase-config.js';
+import { rotuloCadastro } from './empresa.js';
+import {
+  colecaoEmpresa,
+  esc,
+  fmtData,
+  somarDias,
+  diasAte,
+  rotuloDiasRestantes,
+  abrirFormulario,
+  confirmar,
+  toast,
+  estadoVazio,
+  badge,
+  opcoesResponsavel,
+  nomeMembro,
+  cabecalhoModulo,
+  registrarHistorico,
+} from './ui.js';
+
+export const STATUS_PRAZO = {
+  pendente: 'Pendente',
+  conferido: 'Conferido',
+  concluido: 'Concluído',
+};
+
+function classeUrgencia(prazo) {
+  if (prazo.status === 'concluido') return 'urgencia-ok';
+  const dias = diasAte(prazo.dataFatal);
+  if (dias === null) return '';
+  if (dias < 0) return 'urgencia-vencido';
+  if (dias <= 1) return 'urgencia-proximo';
+  return 'urgencia-ok';
+}
+
+export function montarPrazos(container, ctx, params = {}) {
+  const rotulos = rotuloCadastro(ctx.empresa.segmento);
+  let prazos = [];
+  let cadastros = [];
+  let filtroStatus = 'todos';
+
+  container.innerHTML = `
+    ${cabecalhoModulo({
+      titulo: 'Prazos',
+      apoio: 'Data fatal definida e conferida por gente. O sistema cuida da margem interna e do alerta.',
+      rotuloNovo: 'Novo prazo',
+      podeEscrever: ctx.podeEscrever,
+    })}
+    <div class="toolbar">
+      <label class="toolbar-rotulo" for="prazos-filtro">Status</label>
+      <select id="prazos-filtro">
+        <option value="todos">Todos</option>
+        <option value="pendente">Pendentes</option>
+        <option value="conferido">Conferidos</option>
+        <option value="concluido">Concluídos</option>
+      </select>
+    </div>
+    <div id="prazos-lista"><p class="carregando">Carregando…</p></div>`;
+
+  const listaEl = container.querySelector('#prazos-lista');
+
+  function tituloCadastro(cadastroId) {
+    if (!cadastroId) return '';
+    return cadastros.find((c) => c.id === cadastroId)?.titulo || '(cadastro excluído)';
+  }
+
+  function renderizar() {
+    const visiveis = prazos
+      .filter((p) => filtroStatus === 'todos' || p.status === filtroStatus)
+      .sort((a, b) => String(a.dataFatal || '').localeCompare(String(b.dataFatal || '')));
+
+    if (prazos.length === 0) {
+      listaEl.innerHTML = estadoVazio(
+        'Nenhum prazo ainda.',
+        ctx.podeEscrever
+          ? 'Cadastre o primeiro prazo com data fatal e margem interna.'
+          : 'Quando a equipe lançar prazos, eles aparecem aqui.'
+      );
+      return;
+    }
+    if (visiveis.length === 0) {
+      listaEl.innerHTML = estadoVazio('Nada neste status.', 'Troque o filtro para ver os outros prazos.');
+      return;
+    }
+
+    listaEl.innerHTML = `<ul class="lista">${visiveis
+      .map((prazo) => {
+        const status = prazo.status || 'pendente';
+        const conferido = prazo.conferidoPor
+          ? `<span>Conferido por ${esc(nomeMembro(ctx.membros, prazo.conferidoPor))}</span>`
+          : '';
+        return `
+        <li class="item ${classeUrgencia(prazo)}" data-id="${esc(prazo.id)}">
+          <div class="item-corpo">
+            <p class="item-titulo">${esc(prazo.tipo || 'Prazo')}
+              ${badge(STATUS_PRAZO[status] || status, `badge-status-${status}`)}
+            </p>
+            <p class="item-meta">
+              <span><strong>Fatal: ${fmtData(prazo.dataFatal)}</strong> (${esc(rotuloDiasRestantes(prazo.dataFatal))})</span>
+              <span>Interna: ${fmtData(prazo.dataInterna)} (margem de ${esc(prazo.margemInternaDias ?? 3)} dias)</span>
+            </p>
+            <p class="item-meta">
+              ${prazo.cadastroId ? `<span>${esc(rotulos.singular)}: ${esc(tituloCadastro(prazo.cadastroId))}</span>` : ''}
+              <span>Responsável: ${esc(nomeMembro(ctx.membros, prazo.responsavelUid))}</span>
+              ${conferido}
+            </p>
+            ${prazo.observacao ? `<p class="item-meta">${esc(prazo.observacao)}</p>` : ''}
+          </div>
+          ${ctx.podeEscrever ? `
+          <div class="item-acoes">
+            ${status === 'pendente' ? '<button type="button" class="botao-mini botao-mini-destaque" data-acao="conferir">Conferir</button>' : ''}
+            ${status !== 'concluido' ? '<button type="button" class="botao-mini" data-acao="concluir">Concluir</button>' : ''}
+            <button type="button" class="botao-mini" data-acao="editar">Editar</button>
+            <button type="button" class="botao-mini botao-mini-perigo" data-acao="excluir">Excluir</button>
+          </div>` : ''}
+        </li>`;
+      })
+      .join('')}</ul>`;
+  }
+
+  function abrirForm(prazo = null, prefill = {}) {
+    const base = prazo || prefill;
+    abrirFormulario({
+      titulo: prazo ? 'Editar prazo' : 'Novo prazo',
+      textoSalvar: prazo ? 'Salvar alterações' : 'Lançar prazo',
+      campos: [
+        { nome: 'tipo', rotulo: 'Tipo de prazo', valor: base.tipo, obrigatorio: true,
+          placeholder: 'Ex.: contestação, recurso, obrigação mensal' },
+        { nome: 'cadastroId', rotulo: `Ligado a qual ${rotulos.singular}?`, tipo: 'select',
+          valor: base.cadastroId || '',
+          opcoes: [
+            { valor: '', rotulo: `Sem ${rotulos.singular} ligado` },
+            ...cadastros.map((c) => ({ valor: c.id, rotulo: c.titulo || c.identificador || c.id })),
+          ] },
+        { nome: 'dataFatal', rotulo: 'Data fatal', tipo: 'date', valor: base.dataFatal,
+          obrigatorio: true,
+          dica: 'Definida e conferida pelo responsável técnico. O sistema não calcula prazo.' },
+        { nome: 'margemInternaDias', rotulo: 'Margem interna (dias antes)', tipo: 'number',
+          valor: base.margemInternaDias ?? 3, min: 0, passo: 1 },
+        { nome: 'responsavelUid', rotulo: 'Responsável', tipo: 'select',
+          valor: base.responsavelUid || ctx.perfil.uid,
+          opcoes: opcoesResponsavel(ctx.membros) },
+        { nome: 'status', rotulo: 'Status', tipo: 'select', valor: base.status || 'pendente',
+          opcoes: Object.entries(STATUS_PRAZO).map(([valor, rotulo]) => ({ valor, rotulo })) },
+        { nome: 'observacao', rotulo: 'Observação', tipo: 'textarea', linhas: 3,
+          valor: base.observacao },
+      ],
+      aoSalvar: async (valores) => {
+        const margem = Math.max(0, parseInt(valores.margemInternaDias, 10) || 0);
+        const dados = {
+          ...valores,
+          margemInternaDias: margem,
+          dataInterna: somarDias(valores.dataFatal, -margem),
+        };
+        if (dados.status === 'conferido' && !prazo?.conferidoPor) {
+          dados.conferidoPor = ctx.perfil.uid;
+          dados.conferidoEm = serverTimestamp();
+        }
+        if (prazo) {
+          await updateDoc(doc(db, 'empresas', ctx.empresaId, 'prazos', prazo.id), dados);
+          registrarHistorico(ctx, { acao: 'atualizou', entidade: 'prazo', entidadeId: prazo.id, descricao: `${dados.tipo} · fatal ${dados.dataFatal}` });
+          toast('Prazo atualizado.');
+        } else {
+          const ref = await addDoc(colecaoEmpresa(ctx.empresaId, 'prazos'), {
+            ...dados,
+            criadoEm: serverTimestamp(),
+            criadoPor: ctx.perfil.uid,
+          });
+          registrarHistorico(ctx, { acao: 'criou', entidade: 'prazo', entidadeId: ref.id, descricao: `${dados.tipo} · fatal ${dados.dataFatal}` });
+          toast('Prazo lançado.');
+          if (params.aoSalvar) await params.aoSalvar(ref.id);
+        }
+      },
+    });
+  }
+
+  container.querySelector('#prazos-filtro').addEventListener('change', (evento) => {
+    filtroStatus = evento.target.value;
+    renderizar();
+  });
+
+  container.addEventListener('click', async (evento) => {
+    const botao = evento.target.closest('[data-acao]');
+    if (!botao) return;
+    const acao = botao.dataset.acao;
+    if (acao === 'novo') {
+      abrirForm();
+      return;
+    }
+    const id = botao.closest('.item')?.dataset.id;
+    const prazo = prazos.find((p) => p.id === id);
+    if (!prazo) return;
+    const ref = doc(db, 'empresas', ctx.empresaId, 'prazos', prazo.id);
+    if (acao === 'editar') abrirForm(prazo);
+    if (acao === 'conferir') {
+      await updateDoc(ref, {
+        status: 'conferido',
+        conferidoPor: ctx.perfil.uid,
+        conferidoEm: serverTimestamp(),
+      });
+      registrarHistorico(ctx, { acao: 'conferiu', entidade: 'prazo', entidadeId: prazo.id, descricao: `${prazo.tipo || 'Prazo'} · fatal ${prazo.dataFatal}` });
+      toast('Prazo conferido e registrado.');
+    }
+    if (acao === 'concluir') {
+      await updateDoc(ref, { status: 'concluido' });
+      registrarHistorico(ctx, { acao: 'concluiu', entidade: 'prazo', entidadeId: prazo.id, descricao: prazo.tipo || '' });
+      toast('Prazo concluído.');
+    }
+    if (acao === 'excluir') {
+      const ok = await confirmar({
+        titulo: 'Excluir prazo?',
+        texto: `O prazo "${prazo.tipo || ''}" com data fatal em ${fmtData(prazo.dataFatal)} será excluído.`,
+        textoConfirmar: 'Excluir',
+      });
+      if (!ok) return;
+      await deleteDoc(ref);
+      registrarHistorico(ctx, { acao: 'excluiu', entidade: 'prazo', entidadeId: prazo.id, descricao: prazo.tipo || '' });
+      toast('Prazo excluído.');
+    }
+  });
+
+  const cancelarPrazos = onSnapshot(
+    colecaoEmpresa(ctx.empresaId, 'prazos'),
+    (snap) => {
+      prazos = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+      renderizar();
+    },
+    (erro) => {
+      console.error(erro);
+      listaEl.innerHTML = estadoVazio('Não foi possível carregar.', 'Recarregue a página e tente de novo.');
+    }
+  );
+  const cancelarCadastros = onSnapshot(
+    colecaoEmpresa(ctx.empresaId, 'cadastros'),
+    (snap) => {
+      cadastros = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+      renderizar();
+      // Veio de uma publicação: abre o formulário pré-preenchido uma vez.
+      if (params.prefill && !params._aberto) {
+        params._aberto = true;
+        abrirForm(null, params.prefill);
+      }
+    },
+    (erro) => console.error(erro)
+  );
+
+  return () => {
+    cancelarPrazos();
+    cancelarCadastros();
+  };
+}

@@ -76,6 +76,8 @@ body {
 
 h1, h2, h3 { color: var(--navy); line-height: 1.25; }
 button { font-family: inherit; }
+img, svg { max-width: 100%; }
+table { display: block; max-width: 100%; overflow-x: auto; }
 
 /* ---------- Topo (telas públicas) ---------- */
 
@@ -387,28 +389,69 @@ body.logado .conteudo {
 
 .navegacao { display: flex; flex-direction: column; gap: 2px; flex: 1; }
 
-.nav-grupo {
-  margin: var(--s5) var(--s2) var(--s2);
-  color: var(--on-navy-faint);
-  font-size: 0.6875rem;
+/* Grupos em acordeão: um aberto por vez, menu compacto de primeira */
+.nav-grupo-bloco { border-bottom: 1px solid var(--navy-3); }
+.nav-grupo-bloco:first-child { border-top: 1px solid var(--navy-3); }
+
+.nav-grupo-cabecalho {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2);
+  width: 100%;
+  min-height: 44px;
+  background: none;
+  border: none;
+  color: var(--on-navy-muted);
+  text-align: left;
+  padding: var(--s3) var(--s2);
+  font-size: 0.75rem;
   font-weight: 700;
   letter-spacing: 0.14em;
   text-transform: uppercase;
+  cursor: pointer;
+  transition: color 0.15s ease;
 }
-.nav-grupo:first-child { margin-top: var(--s2); }
+.nav-grupo-cabecalho:hover { color: var(--gold-soft); }
+.nav-grupo-bloco.aberto .nav-grupo-cabecalho { color: var(--gold-soft); }
+
+.nav-grupo-seta {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  transition: transform 0.25s ease;
+}
+.nav-grupo-bloco.aberto .nav-grupo-seta { transform: rotate(180deg); }
+
+/* Altura animada sem medir em JS: grade 0fr -> 1fr */
+.nav-grupo-painel {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 0.28s ease;
+}
+.nav-grupo-bloco.aberto .nav-grupo-painel { grid-template-rows: 1fr; }
+.nav-grupo-itens {
+  overflow: hidden;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.nav-grupo-bloco.aberto .nav-grupo-itens { padding-bottom: var(--s3); }
 
 .nav-item {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--s2);
+  min-height: 42px;
   background: none;
   border: none;
   border-left: 3px solid transparent;
   border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
   color: #d7e1ec;
   text-align: left;
-  padding: 9px var(--s3);
+  padding: 9px var(--s3) 9px var(--s4);
   font-size: 0.95rem;
   cursor: pointer;
   transition: background 0.15s ease, color 0.15s ease;
@@ -420,7 +463,6 @@ body.logado .conteudo {
   font-weight: 700;
   border-left-color: var(--gold);
 }
-.nav-rodape { margin-top: auto; }
 
 .nav-selo {
   font-size: 0.625rem;
@@ -447,6 +489,12 @@ body.logado .conteudo {
 }
 .lateral-sair { color: var(--on-navy-muted); margin-top: var(--s1); padding: var(--s1) 0; }
 .lateral-sair:hover { color: var(--gold-soft); }
+
+/* Barra do celular, fundo da gaveta e botão fechar: só no móvel */
+.barra-movel { display: none; }
+.menu-fundo { display: none; }
+.botao-fechar-menu { display: none; }
+body.menu-aberto { overflow: hidden; }
 
 .modulo {
   padding: var(--s10) var(--s10) var(--s12);
@@ -864,52 +912,115 @@ body.logado .conteudo {
 @media (max-width: 860px) {
   .tela-app { grid-template-columns: 1fr; grid-template-rows: auto 1fr; min-height: 100vh; }
 
-  .lateral {
-    height: auto;
+  /* Barra superior fixa: hambúrguer, marca e nome da empresa */
+  .barra-movel {
+    display: flex;
+    align-items: center;
+    gap: var(--s3);
+    background: var(--navy);
+    color: var(--on-navy);
+    padding: var(--s2) var(--s4);
     position: sticky;
     top: 0;
-    z-index: 40;
-    padding: var(--s4) var(--s4) var(--s3);
-    overflow: visible;
+    z-index: 50;
+    min-height: 60px;
   }
-  .lateral-marca { padding-bottom: var(--s3); }
-  .lateral-simbolo { width: 26px; height: 26px; }
-  .lateral-empresa { padding: var(--s3) var(--s1) var(--s2); display: flex; align-items: baseline; gap: var(--s3); flex-wrap: wrap; }
-  .lateral-empresa-nome { font-size: var(--t-md); margin: 0; }
-
-  .navegacao {
-    flex-direction: row;
-    overflow-x: auto;
-    gap: var(--s1);
-    padding: var(--s2) 0;
-    scrollbar-width: none;
-    -webkit-overflow-scrolling: touch;
-  }
-  .navegacao::-webkit-scrollbar { display: none; }
-  .nav-grupo { display: none; }
-  .nav-item {
-    white-space: nowrap;
-    border-left: none;
-    border-bottom: 3px solid transparent;
-    border-radius: var(--radius-sm) var(--radius-sm) 0 0;
-    padding: var(--s2) var(--s3);
+  .botao-menu {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    width: 44px;
+    height: 44px;
     flex: none;
+    background: none;
+    border: 1px solid var(--navy-3);
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    padding: 0;
   }
-  .nav-item.ativo { border-bottom-color: var(--gold); }
-  .nav-rodape { margin-top: 0; }
+  .botao-menu-linha {
+    display: block;
+    width: 20px;
+    height: 2px;
+    background: var(--gold-soft);
+    border-radius: 1px;
+  }
+  .barra-movel-simbolo { width: 28px; height: 28px; flex: none; }
+  .barra-movel-empresa {
+    font-weight: 700;
+    font-size: var(--t-md);
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+    min-width: 0;
+  }
+
+  /* Fundo escurecido atrás da gaveta */
+  .menu-fundo {
+    display: block;
+    position: fixed;
+    inset: 0;
+    background: rgba(8, 20, 38, 0.62);
+    z-index: 60;
+  }
+  .menu-fundo[hidden] { display: none; }
+
+  /* Gaveta lateral deslizante com rolagem própria */
+  .lateral {
+    position: fixed;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    width: min(320px, 86vw);
+    height: 100dvh;
+    z-index: 70;
+    padding: var(--s5) var(--s4) var(--s5);
+    overflow-y: auto;
+    transform: translateX(-105%);
+    transition: transform 0.28s ease;
+    box-shadow: var(--shadow-modal);
+  }
+  body.menu-aberto .lateral { transform: translateX(0); }
+
+  .lateral-marca { padding-bottom: var(--s4); }
+  .lateral-marca-nome { flex: 1; min-width: 0; }
+  .botao-fechar-menu {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    flex: none;
+    background: none;
+    border: 1px solid var(--navy-3);
+    border-radius: var(--radius-sm);
+    color: var(--gold-soft);
+    cursor: pointer;
+    padding: 0;
+  }
+  .botao-fechar-menu svg { width: 20px; height: 20px; }
+  .lateral-empresa { padding: var(--s4) var(--s2) var(--s3); }
+  .lateral-empresa-nome { font-size: var(--t-lg); }
+
+  /* Acordeão vertical na gaveta, alvos de toque de 44px+ */
+  .navegacao { flex: none; }
+  .nav-grupo-cabecalho { min-height: 48px; font-size: 0.8125rem; }
+  .nav-item { min-height: 46px; font-size: var(--t-md); }
 
   .lateral-rodape {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: var(--s4);
-    margin-top: var(--s2);
-    padding-top: var(--s3);
+    margin-top: var(--s5);
+    padding-top: var(--s4);
   }
-  .lateral-sair { margin-top: 0; }
+  .lateral-sair { margin-top: 0; min-height: 44px; }
 
   .modulo { padding: var(--s6) var(--s4) var(--s10); }
   .modulo-cabecalho, .painel-cabecalho { flex-wrap: wrap; }
+  .botao-novo { white-space: normal; }
   .item { flex-direction: column; gap: var(--s3); }
   .item-acoes { justify-content: flex-start; }
   .calendario-dia { min-height: 58px; padding: var(--s1); }
@@ -928,6 +1039,9 @@ body.logado .conteudo {
   .contador { border-left: none; padding: var(--s5) var(--s4) var(--s5) 0; }
   .contador dd { font-size: 2.25rem; }
   .toolbar input[type="search"] { min-width: 160px; }
+  .toolbar select { max-width: 100%; }
+  .item-titulo, .modulo-cabecalho h1, .painel-cabecalho h1 { overflow-wrap: anywhere; }
+  .botao-mini { min-height: 40px; }
   .calendario-titulo { font-size: var(--t-lg); }
 }
 

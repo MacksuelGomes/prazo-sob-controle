@@ -108,13 +108,33 @@
 
     <!-- Área logada: navegação + módulos -->
     <section id="tela-app" class="tela tela-app" hidden>
-      <aside class="lateral">
+      <!-- Barra superior do celular: marca, empresa e botão do menu -->
+      <div class="barra-movel">
+        <button id="botao-menu" class="botao-menu" type="button"
+          aria-label="Abrir menu" aria-expanded="false" aria-controls="lateral">
+          <span class="botao-menu-linha" aria-hidden="true"></span>
+          <span class="botao-menu-linha" aria-hidden="true"></span>
+          <span class="botao-menu-linha" aria-hidden="true"></span>
+        </button>
+        <svg class="barra-movel-simbolo" viewBox="0 0 48 48" aria-hidden="true" focusable="false">
+          <circle cx="24" cy="24" r="19" fill="none" stroke="#c9a227" stroke-width="4"/>
+          <path d="M24 13v11l8 5" fill="none" stroke="#e6c96a" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <span class="barra-movel-empresa" id="app-empresa-movel">Minha empresa</span>
+      </div>
+      <div class="menu-fundo" id="menu-fundo" hidden></div>
+      <aside class="lateral" id="lateral" aria-label="Menu do sistema">
         <div class="lateral-marca">
           <svg class="lateral-simbolo" viewBox="0 0 48 48" aria-hidden="true" focusable="false">
             <circle cx="24" cy="24" r="19" fill="none" stroke="#c9a227" stroke-width="4"/>
             <path d="M24 13v11l8 5" fill="none" stroke="#e6c96a" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
           </svg>
           <span class="lateral-marca-nome">Prazo sob Controle</span>
+          <button id="botao-fechar-menu" class="botao-fechar-menu" type="button" aria-label="Fechar menu">
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <path d="M5 5l14 14M19 5L5 19" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
+            </svg>
+          </button>
         </div>
         <div class="lateral-empresa">
           <p class="lateral-empresa-nome" id="app-empresa">Minha empresa</p>

@@ -52,6 +52,10 @@ let empresaAtual = null;
 let membrosAtuais = [];
 let moduloAtual = 'painel';
 let desmontarModulo = null;
+// Grupo do menu aberto no acordeão (só na sessão). null = ainda não
+// escolhido, abre o grupo do módulo ativo; '' = todos fechados.
+let grupoAberto = null;
+let menuAberto = false;
 
 // Definição dos módulos da navegação. `somenteJuridico` esconde o item
 // fora do segmento jurídico; `completo` marca o selo do plano.
@@ -76,7 +80,7 @@ function definicaoModulos() {
       completo: true,
       grupo: 'Completo',
     })),
-    { chave: 'configuracoes', rotulo: 'Configurações', montar: montarConfiguracoes, grupo: 'rodape' },
+    { chave: 'configuracoes', rotulo: 'Configurações', montar: montarConfiguracoes, grupo: 'Configurações' },
   ].filter(
     (modulo) => !modulo.somenteJuridico || empresaAtual?.segmento === 'juridico'
   );
@@ -87,6 +91,7 @@ function mostrarTela(nome) {
     el.hidden = chave !== nome;
   });
   document.body.classList.toggle('logado', nome === 'app');
+  if (nome !== 'app') fecharMenu();
 }
 
 function mostrarErro(id, mensagem) {
@@ -132,35 +137,138 @@ function navegar(chave, params = {}) {
     if (ativo) item.setAttribute('aria-current', 'page');
     else item.removeAttribute('aria-current');
   });
+  // O grupo do módulo ativo fica aberto no acordeão.
+  grupoAberto = modulo.grupo;
+  atualizarAcordeao();
   const container = $('modulo-conteudo');
   container.innerHTML = '';
   desmontarModulo = modulo.montar(container, contexto(), params) || null;
   window.scrollTo({ top: 0 });
 }
 
+// ---------- Navegação: grupos em acordeão ----------
+// Um grupo aberto por vez, para o menu não ficar enorme de primeira.
+// Vale para a lateral do desktop e para a gaveta do celular (mesmo DOM).
+
+function slugGrupo(grupo) {
+  return grupo
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-');
+}
+
+function grupoDoModuloAtual() {
+  const modulo = definicaoModulos().find((m) => m.chave === moduloAtual);
+  return modulo ? modulo.grupo : null;
+}
+
 function renderizarNavegacao() {
   const nav = $('navegacao');
-  let grupoAtual = null;
-  nav.innerHTML = definicaoModulos()
-    .map((modulo) => {
-      const cabecalho =
-        modulo.grupo && modulo.grupo !== 'rodape' && modulo.grupo !== grupoAtual
-          ? `<p class="nav-grupo" aria-hidden="true">${esc(modulo.grupo)}</p>`
-          : '';
-      grupoAtual = modulo.grupo;
-      return `${cabecalho}
-      <button type="button" class="nav-item ${modulo.grupo === 'rodape' ? 'nav-rodape' : ''} ${modulo.chave === moduloAtual ? 'ativo' : ''}"
-        data-modulo="${modulo.chave}" ${modulo.chave === moduloAtual ? 'aria-current="page"' : ''}>
-        <span>${esc(modulo.rotulo)}</span>
-        ${modulo.completo ? '<span class="nav-selo">Completo</span>' : ''}
-      </button>`;
+  if (grupoAberto === null) grupoAberto = grupoDoModuloAtual();
+
+  // Agrupa preservando a ordem de definição dos módulos.
+  const grupos = [];
+  definicaoModulos().forEach((modulo) => {
+    let grupo = grupos.find((g) => g.nome === modulo.grupo);
+    if (!grupo) {
+      grupo = { nome: modulo.grupo, modulos: [] };
+      grupos.push(grupo);
+    }
+    grupo.modulos.push(modulo);
+  });
+
+  nav.innerHTML = grupos
+    .map((grupo) => {
+      const slug = slugGrupo(grupo.nome);
+      const aberto = grupo.nome === grupoAberto;
+      const itens = grupo.modulos
+        .map(
+          (modulo) => `
+          <button type="button" class="nav-item ${modulo.chave === moduloAtual ? 'ativo' : ''}"
+            data-modulo="${modulo.chave}" ${modulo.chave === moduloAtual ? 'aria-current="page"' : ''}>
+            <span>${esc(modulo.rotulo)}</span>
+            ${modulo.completo ? '<span class="nav-selo">Completo</span>' : ''}
+          </button>`
+        )
+        .join('');
+      return `
+      <div class="nav-grupo-bloco ${aberto ? 'aberto' : ''}" data-grupo="${esc(grupo.nome)}">
+        <button type="button" class="nav-grupo-cabecalho" data-grupo-cabecalho="${esc(grupo.nome)}"
+          aria-expanded="${aberto}" aria-controls="nav-painel-${slug}">
+          <span>${esc(grupo.nome)}</span>
+          <svg class="nav-grupo-seta" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </button>
+        <div class="nav-grupo-painel" id="nav-painel-${slug}" role="group" aria-label="${esc(grupo.nome)}">
+          <div class="nav-grupo-itens">${itens}</div>
+        </div>
+      </div>`;
     })
     .join('');
 }
 
+// Reflete grupoAberto no DOM sem remontar o menu (animação suave).
+function atualizarAcordeao() {
+  document.querySelectorAll('#navegacao .nav-grupo-bloco').forEach((bloco) => {
+    const aberto = bloco.dataset.grupo === grupoAberto;
+    bloco.classList.toggle('aberto', aberto);
+    const cabecalho = bloco.querySelector('[data-grupo-cabecalho]');
+    if (cabecalho) cabecalho.setAttribute('aria-expanded', String(aberto));
+  });
+}
+
+function alternarGrupo(nome) {
+  grupoAberto = grupoAberto === nome ? '' : nome;
+  atualizarAcordeao();
+}
+
+// ---------- Menu do celular: gaveta lateral ----------
+
+function abrirMenu() {
+  menuAberto = true;
+  document.body.classList.add('menu-aberto');
+  $('menu-fundo').hidden = false;
+  $('botao-menu').setAttribute('aria-expanded', 'true');
+  $('botao-menu').setAttribute('aria-label', 'Fechar menu');
+  $('botao-fechar-menu').focus();
+}
+
+function fecharMenu(devolverFoco = false) {
+  if (!menuAberto) return;
+  menuAberto = false;
+  document.body.classList.remove('menu-aberto');
+  $('menu-fundo').hidden = true;
+  $('botao-menu').setAttribute('aria-expanded', 'false');
+  $('botao-menu').setAttribute('aria-label', 'Abrir menu');
+  if (devolverFoco) $('botao-menu').focus();
+}
+
+$('botao-menu').addEventListener('click', () => {
+  if (menuAberto) fecharMenu(true);
+  else abrirMenu();
+});
+$('botao-fechar-menu').addEventListener('click', () => fecharMenu(true));
+$('menu-fundo').addEventListener('click', () => fecharMenu(true));
+document.addEventListener('keydown', (evento) => {
+  if (evento.key === 'Escape' && menuAberto) fecharMenu(true);
+});
+window.addEventListener('resize', () => {
+  if (window.innerWidth > 860) fecharMenu();
+});
+
 $('navegacao').addEventListener('click', (evento) => {
+  const cabecalho = evento.target.closest('[data-grupo-cabecalho]');
+  if (cabecalho) {
+    alternarGrupo(cabecalho.dataset.grupoCabecalho);
+    return;
+  }
   const item = evento.target.closest('[data-modulo]');
-  if (item) navegar(item.dataset.modulo);
+  if (item) {
+    fecharMenu();
+    navegar(item.dataset.modulo);
+  }
 });
 
 async function recarregarEmpresa() {
@@ -173,6 +281,7 @@ async function recarregarEmpresa() {
 
 function preencherCabecalho() {
   $('app-empresa').textContent = empresaAtual?.nome || 'Minha empresa';
+  $('app-empresa-movel').textContent = empresaAtual?.nome || 'Minha empresa';
   $('app-segmento').textContent = rotuloSegmento(empresaAtual?.segmento);
   $('app-plano').textContent = `plano ${empresaAtual?.plano || 'essencial'}`;
   $('app-usuario').textContent =

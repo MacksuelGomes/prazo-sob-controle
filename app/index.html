@@ -10,7 +10,10 @@
 <body>
   <header class="topo">
     <div class="marca">
-      <span class="marca-simbolo" aria-hidden="true"></span>
+      <svg class="marca-simbolo" viewBox="0 0 48 48" aria-hidden="true" focusable="false">
+        <circle cx="24" cy="24" r="19" fill="none" stroke="#c9a227" stroke-width="4"/>
+        <path d="M24 13v11l8 5" fill="none" stroke="#e6c96a" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
       <span class="marca-nome">Prazo sob Controle</span>
     </div>
     <span class="topo-assinatura">Ascensão Empreendedora</span>
@@ -32,8 +35,18 @@
 
     <!-- Login / cadastro -->
     <section id="tela-acesso" class="tela" hidden>
-      <div class="bloco bloco-estreito">
-        <h1>Seus prazos não precisam morar na sua memória.</h1>
+      <div class="acesso">
+        <div class="acesso-marca">
+          <svg class="acesso-simbolo" viewBox="0 0 96 96" aria-hidden="true" focusable="false">
+            <circle cx="48" cy="48" r="38" fill="none" stroke="#c9a227" stroke-width="6"/>
+            <path d="M48 26v22l16 10" fill="none" stroke="#e6c96a" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+            <circle cx="48" cy="48" r="4.5" fill="#e6c96a"/>
+          </svg>
+          <p class="acesso-produto">Prazo sob Controle</p>
+          <h1>Seus prazos não precisam morar na sua memória.</h1>
+          <p class="acesso-promessa">Cadastro, margem interna, responsável e alerta — num painel só, para equipes pequenas que vivem de vencimento.</p>
+        </div>
+        <div class="bloco bloco-estreito acesso-formulario">
         <p class="apoio">Entre para ver o painel da sua empresa.</p>
 
         <div class="abas" role="tablist">
@@ -65,6 +78,7 @@
         </button>
 
         <p id="erro-acesso" class="erro" role="alert" hidden></p>
+        </div>
       </div>
     </section>
 
@@ -95,6 +109,13 @@
     <!-- Área logada: navegação + módulos -->
     <section id="tela-app" class="tela tela-app" hidden>
       <aside class="lateral">
+        <div class="lateral-marca">
+          <svg class="lateral-simbolo" viewBox="0 0 48 48" aria-hidden="true" focusable="false">
+            <circle cx="24" cy="24" r="19" fill="none" stroke="#c9a227" stroke-width="4"/>
+            <path d="M24 13v11l8 5" fill="none" stroke="#e6c96a" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <span class="lateral-marca-nome">Prazo sob Controle</span>
+        </div>
         <div class="lateral-empresa">
           <p class="lateral-empresa-nome" id="app-empresa">Minha empresa</p>
           <p class="lateral-empresa-meta">
@@ -102,10 +123,12 @@
             <span class="separador" aria-hidden="true">·</span>
             <span id="app-plano"></span>
           </p>
-          <p class="lateral-usuario" id="app-usuario"></p>
         </div>
         <nav class="navegacao" id="navegacao" aria-label="Módulos do sistema"></nav>
-        <button id="botao-sair-app" class="botao-texto lateral-sair" type="button">Sair</button>
+        <div class="lateral-rodape">
+          <p class="lateral-usuario" id="app-usuario"></p>
+          <button id="botao-sair-app" class="botao-texto lateral-sair" type="button">Sair</button>
+        </div>
       </aside>
       <div class="modulo" id="modulo-conteudo"></div>
     </section>

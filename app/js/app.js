@@ -58,24 +58,25 @@ let desmontarModulo = null;
 function definicaoModulos() {
   const rotulos = rotuloCadastro(empresaAtual?.segmento);
   return [
-    { chave: 'painel', rotulo: 'Painel', montar: montarPainel },
-    { chave: 'cadastros', rotulo: rotulos.plural, montar: montarCadastros },
-    { chave: 'prazos', rotulo: 'Prazos', montar: montarPrazos },
-    { chave: 'pautas', rotulo: 'Pautas', montar: montarPautas },
-    { chave: 'publicacoes', rotulo: 'Publicações', montar: montarPublicacoes, somenteJuridico: true },
-    { chave: 'documentos', rotulo: 'Documentos', montar: montarDocumentos },
-    { chave: 'calendario', rotulo: 'Calendário', montar: montarCalendario },
-    { chave: 'equipe', rotulo: 'Equipe', montar: montarEquipe },
-    { chave: 'importacao', rotulo: 'Importação', montar: montarImportacao },
-    { chave: 'historico', rotulo: 'Histórico', montar: montarHistorico },
-    { chave: 'alertas', rotulo: 'Alertas', montar: montarAlertas },
+    { chave: 'painel', rotulo: 'Painel', montar: montarPainel, grupo: 'Operação' },
+    { chave: 'calendario', rotulo: 'Calendário', montar: montarCalendario, grupo: 'Operação' },
+    { chave: 'cadastros', rotulo: rotulos.plural, montar: montarCadastros, grupo: 'Operação' },
+    { chave: 'prazos', rotulo: 'Prazos', montar: montarPrazos, grupo: 'Operação' },
+    { chave: 'pautas', rotulo: 'Pautas', montar: montarPautas, grupo: 'Operação' },
+    { chave: 'publicacoes', rotulo: 'Publicações', montar: montarPublicacoes, somenteJuridico: true, grupo: 'Operação' },
+    { chave: 'documentos', rotulo: 'Documentos', montar: montarDocumentos, grupo: 'Operação' },
+    { chave: 'equipe', rotulo: 'Equipe', montar: montarEquipe, grupo: 'Gestão' },
+    { chave: 'importacao', rotulo: 'Importação', montar: montarImportacao, grupo: 'Gestão' },
+    { chave: 'historico', rotulo: 'Histórico', montar: montarHistorico, grupo: 'Gestão' },
+    { chave: 'alertas', rotulo: 'Alertas', montar: montarAlertas, grupo: 'Gestão' },
     ...Object.entries(MODULOS_COMPLETO).map(([chave, modulo]) => ({
       chave,
       rotulo: modulo.titulo,
       montar: montarCompleto(chave),
       completo: true,
+      grupo: 'Completo',
     })),
-    { chave: 'configuracoes', rotulo: 'Configurações', montar: montarConfiguracoes },
+    { chave: 'configuracoes', rotulo: 'Configurações', montar: montarConfiguracoes, grupo: 'rodape' },
   ].filter(
     (modulo) => !modulo.somenteJuridico || empresaAtual?.segmento === 'juridico'
   );
@@ -126,7 +127,10 @@ function navegar(chave, params = {}) {
     desmontarModulo = null;
   }
   document.querySelectorAll('#navegacao .nav-item').forEach((item) => {
-    item.classList.toggle('ativo', item.dataset.modulo === modulo.chave);
+    const ativo = item.dataset.modulo === modulo.chave;
+    item.classList.toggle('ativo', ativo);
+    if (ativo) item.setAttribute('aria-current', 'page');
+    else item.removeAttribute('aria-current');
   });
   const container = $('modulo-conteudo');
   container.innerHTML = '';
@@ -136,15 +140,21 @@ function navegar(chave, params = {}) {
 
 function renderizarNavegacao() {
   const nav = $('navegacao');
+  let grupoAtual = null;
   nav.innerHTML = definicaoModulos()
-    .map(
-      (modulo) => `
-      <button type="button" class="nav-item ${modulo.chave === moduloAtual ? 'ativo' : ''}"
-        data-modulo="${modulo.chave}">
+    .map((modulo) => {
+      const cabecalho =
+        modulo.grupo && modulo.grupo !== 'rodape' && modulo.grupo !== grupoAtual
+          ? `<p class="nav-grupo" aria-hidden="true">${esc(modulo.grupo)}</p>`
+          : '';
+      grupoAtual = modulo.grupo;
+      return `${cabecalho}
+      <button type="button" class="nav-item ${modulo.grupo === 'rodape' ? 'nav-rodape' : ''} ${modulo.chave === moduloAtual ? 'ativo' : ''}"
+        data-modulo="${modulo.chave}" ${modulo.chave === moduloAtual ? 'aria-current="page"' : ''}>
         <span>${esc(modulo.rotulo)}</span>
         ${modulo.completo ? '<span class="nav-selo">Completo</span>' : ''}
-      </button>`
-    )
+      </button>`;
+    })
     .join('');
 }
 

@@ -216,3 +216,31 @@ service cloud.firestore {
 }
 ```
 
+
+## Atualização 14/12/2026 — auditoria priorizada (sem custo externo)
+
+Implementado e publicado no front:
+- Trial de 14 dias em empresa nova, planos/limites 2/5/10, limite de
+  equipe contando membros ativos + convites pendentes, seção Plano em
+  Configurações e somente leitura quando trial expira/inadimplente/cancelado.
+  Contratação continua manual (sem gateway/checkout).
+- Portal do cliente como resumo compartilhável por cadastro (copiar,
+  imprimir/baixar HTML); acesso online do cliente ainda exige backend/regras.
+- Triagem assistida local por regras (sem IA externa): classifica,
+  extrai CNJ/data/prazo, sugere destino e grava sugestão vs. decisão.
+- Importação de publicações em lote com extração de CNJ e vínculo automático.
+- Prazos recorrentes, conflito de agenda em pautas, alertas escalonados
+  na tela com copiar/mailto, onboarding no Painel e backup JSON completo
+  com restauração em Relatórios (anexos do cofre não entram no JSON).
+- Documentos: limite de 20 MB, bloqueio de executáveis e caminho com
+  sufixo aleatório. `firestore.rules` e a Edge Function
+  `supabase/functions/documentos-assinados/` estão versionados.
+
+Bloqueios externos (não fingir pronto):
+1. E-mail: conta Resend, DNS SPF/DKIM, secrets, deploy/agendamento e teste.
+2. Cobrança: gateway, checkout, webhook, inadimplência/cancelamento automáticos
+   e enforcement de plano/limites nas regras/backend.
+3. Segurança: publicar `firestore.rules` no console/CLI e deploy da função
+   de URL assinada + trocar policies anon do Supabase.
+4. Captura automática de publicações, portal online do cliente, IA externa,
+   push/WhatsApp e multi-empresa dependem de integração/backend/regras.

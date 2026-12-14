@@ -3,6 +3,9 @@
 // Convites: empresas/{empresaId}/convites, com link copiável de aceite
 // (#convite=empresaId/conviteId). Nenhum e-mail é enviado por aqui:
 // quem convida manda o link pelo canal que quiser.
+// Limite do plano (plano.js): membros ativos + convites pendentes
+// (Essencial 2, Equipe 5, Completo 10). Convite novo e reativação de
+// membro são barrados ao atingir o limite, com mensagem de upgrade.
 
 import {
   doc,
@@ -17,6 +20,7 @@ import {
 } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 import { db } from './firebase-config.js';
 import { PAPEIS, rotuloPapel } from './empresa.js';
+import { verificarLimiteEquipe, mensagemLimiteEquipe } from './plano.js';
 import { linkDoConvite } from './convite.js';
 import {
   colecaoEmpresa,
@@ -34,6 +38,10 @@ export function montarEquipe(container, ctx) {
   const podeGerenciar = ['dono', 'admin'].includes(ctx.perfil.papel);
   let membros = [];
   let convites = [];
+  // Só barra convite/reativação depois que as duas listas chegam,
+  // para não decidir com a tela ainda vazia.
+  let carregouMembros = false;
+  let carregouConvites = false;
 
   container.innerHTML = `
     ${cabecalhoModulo({
@@ -42,6 +50,7 @@ export function montarEquipe(container, ctx) {
       rotuloNovo: podeGerenciar ? 'Convidar pessoa' : '',
       podeEscrever: podeGerenciar,
     })}
+    <p class="apoio" id="equipe-uso">Carregando uso do plano…</p>
     <div id="equipe-lista"><p class="carregando">Carregando…</p></div>
     <h2 class="subtitulo">Convites pendentes</h2>
     <p class="apoio">
@@ -53,6 +62,23 @@ export function montarEquipe(container, ctx) {
 
   const listaEl = container.querySelector('#equipe-lista');
   const convitesEl = container.querySelector('#convites-lista');
+  const usoEl = container.querySelector('#equipe-uso');
+
+  function usoDoPlano() {
+    return verificarLimiteEquipe(ctx.empresa, membros, convites);
+  }
+
+  function renderizarUso() {
+    if (!carregouMembros || !carregouConvites) return;
+    const uso = usoDoPlano();
+    const detalhe =
+      `Plano ${uso.rotuloPlano}: ${uso.total} de ${uso.limite} usuários ` +
+      `(${uso.ativos} ${uso.ativos === 1 ? 'membro ativo' : 'membros ativos'} + ` +
+      `${uso.convitesPendentes} ${uso.convitesPendentes === 1 ? 'convite pendente' : 'convites pendentes'}).`;
+    usoEl.textContent = uso.atingiuLimite
+      ? `${detalhe} ${mensagemLimiteEquipe(ctx.empresa, membros, convites)}`
+      : `${detalhe} ${uso.restantes === 1 ? 'Resta 1 vaga.' : `Restam ${uso.restantes} vagas.`}`;
+  }
 
   function podeEditarMembro(membro) {
     if (!podeGerenciar) return false;
@@ -132,6 +158,14 @@ export function montarEquipe(container, ctx) {
   }
 
   function abrirConvite() {
+    if (!carregouMembros || !carregouConvites) {
+      toast('Aguarde a equipe carregar para convidar.', 'erro');
+      return;
+    }
+    if (usoDoPlano().atingiuLimite) {
+      toast(mensagemLimiteEquipe(ctx.empresa, membros, convites), 'erro');
+      return;
+    }
     abrirFormulario({
       titulo: 'Convidar pessoa',
       textoSalvar: 'Registrar convite',
@@ -145,6 +179,11 @@ export function montarEquipe(container, ctx) {
             .map(([valor, rotulo]) => ({ valor, rotulo })) },
       ],
       aoSalvar: async (valores) => {
+        // Reconfere na hora de gravar: outra pessoa pode ter ocupado a
+        // última vaga enquanto o formulário estava aberto.
+        if (usoDoPlano().atingiuLimite) {
+          throw new Error(mensagemLimiteEquipe(ctx.empresa, membros, convites));
+        }
         const email = valores.email.toLowerCase();
         if (membros.some((m) => (m.email || '').toLowerCase() === email)) {
           throw new Error('Esta pessoa já faz parte da equipe.');
@@ -178,6 +217,11 @@ export function montarEquipe(container, ctx) {
       const membro = membros.find((m) => m.uid === uid);
       if (!membro) return;
       const desativar = membro.ativo !== false;
+      // Reativar também ocupa vaga: membro desativado não conta no limite.
+      if (!desativar && carregouMembros && carregouConvites && usoDoPlano().atingiuLimite) {
+        toast(mensagemLimiteEquipe(ctx.empresa, membros, convites), 'erro');
+        return;
+      }
       if (desativar) {
         const ok = await confirmar({
           titulo: 'Desativar membro?',
@@ -230,7 +274,9 @@ export function montarEquipe(container, ctx) {
     consultaMembros,
     (snap) => {
       membros = snap.docs.map((d) => ({ uid: d.id, ...d.data() }));
+      carregouMembros = true;
       renderizarMembros();
+      renderizarUso();
     },
     (erro) => {
       console.error(erro);
@@ -241,7 +287,9 @@ export function montarEquipe(container, ctx) {
     colecaoEmpresa(ctx.empresaId, 'convites'),
     (snap) => {
       convites = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+      carregouConvites = true;
       renderizarConvites();
+      renderizarUso();
     },
     (erro) => console.error(erro)
   );

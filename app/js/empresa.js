@@ -1,7 +1,11 @@
 // Empresa e perfil do usuário — Dux Jurídico
 // Modelo de dados conforme 09-arquitetura-saas-multiempresa.md:
 //   usuarios/{uid}        { nome, email, empresaId, papel, ativo, criadoEm }
-//   empresas/{empresaId}  { nome, segmento, plano, status, donoUid, criadoEm }
+//   empresas/{empresaId}  { nome, segmento, plano, status, donoUid, criadoEm,
+//                           trialInicioEm, trialFimEm }
+// Empresa nova nasce no plano Essencial, em trial gratuito de 14 dias
+// (ver plano.js). Contratação/upgrade é manual e muda plano/status fora
+// do app do cliente; aqui só nome/segmento/feriados são editáveis.
 // Tudo que é da empresa mora em empresas/{empresaId}/... (isolamento estrutural).
 
 import {
@@ -16,6 +20,7 @@ import {
   serverTimestamp,
 } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 import { db } from './firebase-config.js';
+import { camposTrialNovaEmpresa } from './plano.js';
 
 export const SEGMENTOS = [
   { valor: 'juridico', rotulo: 'Jurídico' },
@@ -63,8 +68,9 @@ export async function criarEmpresa(usuario, { nomeEmpresa, segmento, nomeUsuario
   await setDoc(empresaRef, {
     nome: nomeEmpresa,
     segmento,
-    plano: 'essencial',
-    status: 'ativo',
+    // plano 'essencial', status 'trial', trialInicioEm e trialFimEm
+    // (14 dias corridos a partir da criação, sem cartão).
+    ...camposTrialNovaEmpresa(),
     donoUid: usuario.uid,
     criadoEm: serverTimestamp(),
   });
@@ -106,7 +112,9 @@ export async function listarMembros(empresaId) {
   return membros;
 }
 
-// Atualiza nome/segmento da empresa (regras: só dono/admin).
+// Atualiza dados editáveis da empresa — nome/segmento/feriadosExtras
+// (regras: só dono/admin). Plano/status/trial não passam por aqui:
+// mudam na contratação manual, fora do app do cliente.
 export async function atualizarEmpresa(empresaId, dados) {
   await updateDoc(doc(db, 'empresas', empresaId), dados);
 }

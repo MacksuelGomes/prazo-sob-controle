@@ -1,0 +1,70 @@
+// Dux Jurídico — publicar no Firebase Console > Firestore > Regras.
+// Versionado em 14/12/2026; publicação depende de acesso ao console/CLI.
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function logado() { return request.auth != null; }
+    function perfil() {
+      return get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data;
+    }
+    function membro(empresaId) {
+      return logado() && perfil().empresaId == empresaId && perfil().ativo != false;
+    }
+    function podeEscrever(empresaId) {
+      return membro(empresaId) && perfil().papel != 'leitura';
+    }
+    function gestor(empresaId) {
+      return membro(empresaId) && perfil().papel in ['dono', 'admin'];
+    }
+    // Aceite válido: existe convite pendente para o e-mail da conta,
+    // na empresa e com o papel que o perfil está pedindo.
+    function aceiteValido() {
+      let convite = get(/databases/$(database)/documents/empresas/$(request.resource.data.empresaId)/convites/$(request.resource.data.conviteId)).data;
+      return convite.status == 'pendente'
+        && convite.email == request.auth.token.email
+        && convite.papel == request.resource.data.papel;
+    }
+    function donoDaEmpresa() {
+      return get(/databases/$(database)/documents/empresas/$(request.resource.data.empresaId)).data.donoUid == request.auth.uid;
+    }
+
+    match /usuarios/{uid} {
+      allow read: if logado() && (request.auth.uid == uid
+        || resource.data.empresaId == perfil().empresaId);
+      allow create: if logado() && request.auth.uid == uid
+        && ((request.resource.data.papel == 'dono' && donoDaEmpresa())
+            || aceiteValido());
+      allow update: if logado() && (
+        gestor(resource.data.empresaId)
+        || (request.auth.uid == uid
+            && request.resource.data.empresaId == resource.data.empresaId
+            && request.resource.data.papel == resource.data.papel)
+        || (request.auth.uid == uid && aceiteValido()));
+      allow delete: if gestor(resource.data.empresaId);
+    }
+
+    match /empresas/{empresaId} {
+      allow read: if membro(empresaId);
+      allow create: if logado() && request.resource.data.donoUid == request.auth.uid;
+      allow update: if gestor(empresaId);
+      allow delete: if membro(empresaId) && perfil().papel == 'dono';
+
+      match /convites/{conviteId} {
+        // O convidado lê o próprio convite pelo e-mail da conta.
+        allow get: if membro(empresaId)
+          || (logado() && resource.data.email == request.auth.token.email);
+        allow list: if membro(empresaId);
+        allow create, delete: if gestor(empresaId);
+        allow update: if gestor(empresaId)
+          || (logado() && resource.data.email == request.auth.token.email
+              && request.resource.data.status == 'aceito'
+              && request.resource.data.aceitoPor == request.auth.uid);
+      }
+
+      match /{documento=**} {
+        allow read: if membro(empresaId);
+        allow write: if podeEscrever(empresaId);
+      }
+    }
+  }
+}

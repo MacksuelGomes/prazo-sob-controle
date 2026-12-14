@@ -4,6 +4,8 @@
 import {
   doc,
   addDoc,
+  getDoc,
+  setDoc,
   updateDoc,
   deleteDoc,
   onSnapshot,
@@ -36,6 +38,41 @@ export const STATUS_PRAZO = {
   conferido: 'Conferido',
   concluido: 'Concluído',
 };
+
+// Recorrência: ao concluir, o próximo prazo nasce pendente (conferência
+// humana de novo) com a data fatal avançada a partir da data fatal
+// atual — não da data da conclusão — para manter a cadência mesmo se
+// a conclusão atrasar. Se o atraso passar de um ciclo, o próximo pode
+// já nascer vencido: é intencional, para nenhuma ocorrência sumir.
+export const RECORRENCIAS_PRAZO = {
+  '': 'Sem recorrência',
+  semanal: 'Semanal',
+  mensal: 'Mensal',
+  trimestral: 'Trimestral',
+  anual: 'Anual',
+};
+
+const MESES_POR_RECORRENCIA = { mensal: 1, trimestral: 3, anual: 12 };
+
+export function normalizarRecorrencia(valor) {
+  return Object.hasOwn(MESES_POR_RECORRENCIA, valor) || valor === 'semanal' ? valor : '';
+}
+
+// Próxima data fatal (ISO yyyy-mm-dd) ou '' se não houver recorrência
+// válida. Mensal/trimestral/anual prendem o dia ao último dia do mês
+// de destino (31/01 mensal -> 28/02; 29/02 anual -> 28/02 no ano
+// seguinte), sem transbordar para o mês seguinte.
+export function proximaDataRecorrente(dataFatal, recorrencia) {
+  const tipo = normalizarRecorrencia(recorrencia);
+  if (!tipo || !/^\d{4}-\d{2}-\d{2}$/.test(String(dataFatal || ''))) return '';
+  if (tipo === 'semanal') return somarDias(dataFatal, 7);
+  const [ano, mes, dia] = dataFatal.split('-').map(Number);
+  const destino = new Date(ano, mes - 1 + MESES_POR_RECORRENCIA[tipo], 1);
+  const ultimoDia = new Date(destino.getFullYear(), destino.getMonth() + 1, 0).getDate();
+  const d = String(Math.min(dia, ultimoDia)).padStart(2, '0');
+  const m = String(destino.getMonth() + 1).padStart(2, '0');
+  return `${destino.getFullYear()}-${m}-${d}`;
+}
 
 function classeUrgencia(prazo) {
   if (prazo.status === 'concluido') return 'urgencia-ok';
@@ -130,6 +167,9 @@ export function montarPrazos(container, ctx, params = {}) {
           <div class="item-corpo">
             <p class="item-titulo">${esc(prazo.tipo || 'Prazo')}
               ${badge(STATUS_PRAZO[status] || status, `badge-status-${status}`)}
+              ${normalizarRecorrencia(prazo.recorrencia)
+                ? badge(`Recorrente: ${RECORRENCIAS_PRAZO[prazo.recorrencia].toLowerCase()}`, 'badge-neutra')
+                : ''}
             </p>
             <p class="item-meta">
               <span><strong>Fatal: ${fmtData(prazo.dataFatal)}</strong> (${esc(rotuloDiasRestantes(prazo.dataFatal))})</span>
@@ -153,6 +193,49 @@ export function montarPrazos(container, ctx, params = {}) {
         </li>`;
       })
       .join('')}</ul>`;
+  }
+
+  // Gera o próximo prazo de um recorrente concluído. O ID é
+  // determinístico (rec-<id de origem>): clique duplo, reabrir e
+  // concluir de novo ou repetir após falha não duplicam a ocorrência
+  // — se ela já existir, é mantida como está (inclusive edições).
+  // Devolve { id, dataFatal, jaExistia } ou null sem recorrência.
+  async function gerarProximoPrazo(origem, dadosOrigem = origem) {
+    const recorrencia = normalizarRecorrencia(dadosOrigem.recorrencia);
+    const dataFatal = proximaDataRecorrente(dadosOrigem.dataFatal, recorrencia);
+    if (!recorrencia || !dataFatal || !origem.id) return null;
+    const margem = Math.max(0, parseInt(dadosOrigem.margemInternaDias, 10) || 0);
+    const ref = doc(db, 'empresas', ctx.empresaId, 'prazos', `rec-${origem.id}`);
+    const existente = await getDoc(ref);
+    if (existente.exists()) {
+      return { id: ref.id, dataFatal: existente.data().dataFatal || dataFatal, jaExistia: true };
+    }
+    await setDoc(ref, {
+      tipo: dadosOrigem.tipo || 'Prazo',
+      cadastroId: dadosOrigem.cadastroId || '',
+      dataFatal,
+      margemInternaDias: margem,
+      dataInterna: somarDias(dataFatal, -margem),
+      responsavelUid: dadosOrigem.responsavelUid || '',
+      // Nasce pendente e sem origem de cálculo: a nova data fatal
+      // também passa por conferência humana.
+      status: 'pendente',
+      observacao: dadosOrigem.observacao || '',
+      recorrencia,
+      recorrenciaOrigemId: origem.id,
+      origemCalculo: null,
+      criadoEm: serverTimestamp(),
+      criadoPor: ctx.perfil.uid,
+      atualizadoEm: serverTimestamp(),
+    });
+    registrarHistorico(ctx, {
+      acao: 'criou',
+      entidade: 'prazo',
+      entidadeId: ref.id,
+      descricao: `${dadosOrigem.tipo || 'Prazo'} · recorrência ${RECORRENCIAS_PRAZO[recorrencia].toLowerCase()} · fatal ${fmtData(dataFatal)}`,
+      cadastroId: dadosOrigem.cadastroId || '',
+    });
+    return { id: ref.id, dataFatal, jaExistia: false };
   }
 
   function abrirForm(prazo = null, prefill = {}) {
@@ -192,6 +275,10 @@ export function montarPrazos(container, ctx, params = {}) {
           opcoes: opcoesResponsavel(ctx.membros) },
         { nome: 'status', rotulo: 'Status', tipo: 'select', valor: base.status || 'pendente',
           opcoes: Object.entries(STATUS_PRAZO).map(([valor, rotulo]) => ({ valor, rotulo })) },
+        { nome: 'recorrencia', rotulo: 'Recorrência', tipo: 'select',
+          valor: normalizarRecorrencia(base.recorrencia),
+          opcoes: Object.entries(RECORRENCIAS_PRAZO).map(([valor, rotulo]) => ({ valor, rotulo })),
+          dica: 'Ao concluir, o próximo prazo é gerado automaticamente (pendente de conferência), avançando a data fatal pelo período escolhido.' },
         { nome: 'observacao', rotulo: 'Observação', tipo: 'textarea', linhas: 3,
           valor: base.observacao },
       ],
@@ -200,6 +287,7 @@ export function montarPrazos(container, ctx, params = {}) {
         const margem = Math.max(0, parseInt(valores.margemInternaDias, 10) || 0);
         const dados = {
           ...campos,
+          recorrencia: normalizarRecorrencia(valores.recorrencia),
           margemInternaDias: margem,
           dataInterna: somarDias(valores.dataFatal, -margem),
           origemCalculo: origemAplicada && valores.dataFatal === dataSugerida ? origemAplicada : null,
@@ -210,6 +298,12 @@ export function montarPrazos(container, ctx, params = {}) {
           dados.conferidoEm = serverTimestamp();
         }
         if (prazo) {
+          // Concluir pelo formulário também gera o próximo recorrente.
+          // Gera antes de gravar: se falhar, nada muda e dá para tentar
+          // de novo; o ID determinístico impede duplicar na repetição.
+          const concluiuAgora =
+            dados.status === 'concluido' && (prazo.status || 'pendente') !== 'concluido';
+          const proximo = concluiuAgora ? await gerarProximoPrazo(prazo, dados) : null;
           await updateDoc(doc(db, 'empresas', ctx.empresaId, 'prazos', prazo.id), dados);
           // Auditoria com antes/depois: mudança de data fatal ou interna
           // nunca fica só com o valor novo no histórico.
@@ -228,6 +322,14 @@ export function montarPrazos(container, ctx, params = {}) {
           if ((prazo.status || 'pendente') !== dados.status) {
             mudancas.push(`status ${STATUS_PRAZO[prazo.status || 'pendente']} → ${STATUS_PRAZO[dados.status] || dados.status}`);
           }
+          if (normalizarRecorrencia(prazo.recorrencia) !== dados.recorrencia) {
+            mudancas.push(
+              `recorrência ${RECORRENCIAS_PRAZO[normalizarRecorrencia(prazo.recorrencia)]} → ${RECORRENCIAS_PRAZO[dados.recorrencia]}`
+            );
+          }
+          if (proximo && !proximo.jaExistia) {
+            mudancas.push(`próximo recorrente gerado · fatal ${fmtData(proximo.dataFatal)}`);
+          }
           registrarHistorico(ctx, {
             acao: 'atualizou',
             entidade: 'prazo',
@@ -237,7 +339,9 @@ export function montarPrazos(container, ctx, params = {}) {
               : `${dados.tipo} · fatal ${fmtData(dados.dataFatal)} (sem mudança de data)`,
             cadastroId: dados.cadastroId || '',
           });
-          toast('Prazo atualizado.');
+          toast(proximo && !proximo.jaExistia
+            ? `Prazo concluído. Próximo recorrente gerado · fatal ${fmtData(proximo.dataFatal)}.`
+            : 'Prazo atualizado.');
         } else {
           const ref = await addDoc(colecaoEmpresa(ctx.empresaId, 'prazos'), {
             ...dados,
@@ -245,7 +349,22 @@ export function montarPrazos(container, ctx, params = {}) {
             criadoPor: ctx.perfil.uid,
           });
           registrarHistorico(ctx, { acao: 'criou', entidade: 'prazo', entidadeId: ref.id, descricao: `${dados.tipo} · fatal ${dados.dataFatal}`, cadastroId: dados.cadastroId || '' });
-          toast('Prazo lançado.');
+          // Lançado já como concluído e recorrente: gera o próximo.
+          // Se a geração falhar, o prazo lançado fica e o aviso diz
+          // como gerar (editar para pendente e concluir de novo).
+          if (dados.status === 'concluido' && dados.recorrencia) {
+            try {
+              const proximo = await gerarProximoPrazo({ id: ref.id }, dados);
+              toast(proximo && !proximo.jaExistia
+                ? `Prazo lançado. Próximo recorrente gerado · fatal ${fmtData(proximo.dataFatal)}.`
+                : 'Prazo lançado.');
+            } catch (erro) {
+              console.error(erro);
+              toast('Prazo lançado, mas o próximo recorrente não foi gerado. Edite o prazo para pendente e conclua de novo.', 'erro');
+            }
+          } else {
+            toast('Prazo lançado.');
+          }
           if (params.aoSalvar) await params.aoSalvar(ref.id);
         }
       },
@@ -329,9 +448,28 @@ export function montarPrazos(container, ctx, params = {}) {
       toast('Prazo conferido e registrado.');
     }
     if (acao === 'concluir') {
-      await updateDoc(ref, { status: 'concluido', atualizadoEm: serverTimestamp() });
-      registrarHistorico(ctx, { acao: 'concluiu', entidade: 'prazo', entidadeId: prazo.id, descricao: prazo.tipo || '', cadastroId: prazo.cadastroId || '' });
-      toast('Prazo concluído.');
+      try {
+        // Gera o próximo recorrente antes de concluir: se a geração
+        // falhar, o prazo continua aberto e dá para tentar de novo
+        // (o ID determinístico impede duplicar a ocorrência).
+        const proximo = await gerarProximoPrazo(prazo);
+        await updateDoc(ref, { status: 'concluido', atualizadoEm: serverTimestamp() });
+        registrarHistorico(ctx, {
+          acao: 'concluiu',
+          entidade: 'prazo',
+          entidadeId: prazo.id,
+          descricao: proximo && !proximo.jaExistia
+            ? `${prazo.tipo || ''} · próximo recorrente gerado · fatal ${fmtData(proximo.dataFatal)}`
+            : prazo.tipo || '',
+          cadastroId: prazo.cadastroId || '',
+        });
+        toast(proximo && !proximo.jaExistia
+          ? `Prazo concluído. Próximo recorrente gerado · fatal ${fmtData(proximo.dataFatal)}.`
+          : 'Prazo concluído.');
+      } catch (erro) {
+        console.error(erro);
+        toast('Não foi possível concluir agora. Tente de novo.', 'erro');
+      }
     }
     if (acao === 'excluir') {
       const ok = await confirmar({

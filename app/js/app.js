@@ -44,6 +44,7 @@ import {
   aceitarConvite,
 } from './convite.js';
 import { montarConfiguracoes } from './configuracoes.js';
+import { estadoAssinatura } from './plano.js';
 import { esc, fecharModal } from './ui.js';
 
 const $ = (id) => document.getElementById(id);
@@ -128,13 +129,16 @@ function travarFormulario(form, travar) {
 // ---------- Contexto compartilhado com os módulos ----------
 
 function contexto() {
+  const assinatura = estadoAssinatura(empresaAtual);
+  const somenteLeituraAssinatura = ['trial_expirado', 'inadimplente', 'cancelado'].includes(assinatura.status);
   return {
+    assinatura,
     empresaId: perfilAtual.empresaId,
     empresa: empresaAtual,
     perfil: perfilAtual,
     usuario: usuarioAtual,
     membros: membrosAtuais,
-    podeEscrever: perfilAtual.papel !== 'leitura' && perfilAtual.ativo !== false,
+    podeEscrever: perfilAtual.papel !== 'leitura' && perfilAtual.ativo !== false && !somenteLeituraAssinatura,
     navegar,
     sair,
     recarregarEmpresa,
@@ -161,6 +165,12 @@ function navegar(chave, params = {}) {
   atualizarAcordeao();
   const container = $('modulo-conteudo');
   container.innerHTML = '';
+  const assinatura = estadoAssinatura(empresaAtual);
+  if (['trial_expirado', 'inadimplente', 'cancelado'].includes(assinatura.status)) {
+    container.innerHTML = '<div class="aviso"><strong>Assinatura pendente:</strong> o ambiente está em somente leitura. Seus dados continuam visíveis e exportáveis; regularize em Configurações &gt; Plano para voltar a editar.</div>';
+  } else if (assinatura.status === 'trial' && assinatura.diasRestantes !== null && assinatura.diasRestantes <= 3) {
+    container.innerHTML = `<div class="aviso"><strong>Beta gratuito:</strong> restam ${assinatura.diasRestantes} dia(s). Veja os planos em Configurações &gt; Plano.</div>`;
+  }
   desmontarModulo = modulo.montar(container, contexto(), params) || null;
   window.scrollTo({ top: 0 });
 }

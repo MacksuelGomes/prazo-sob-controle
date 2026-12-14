@@ -3,6 +3,7 @@
 
 import {
   collection,
+  doc,
   getDocs,
   onSnapshot,
 } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
@@ -119,6 +120,7 @@ export function montarPainel(container, ctx) {
         <p class="apoio">O que vence, o que travou e o que falta conferir — atualizado em tempo real.</p>
       </div>
     </div>
+    <div id="painel-onboarding"></div>
     <dl class="contadores">
       <div class="contador contador-alerta">
         <dt>Prazos vencidos</dt>
@@ -183,6 +185,19 @@ export function montarPainel(container, ctx) {
     </div>`;
 
   container.addEventListener('click', (evento) => {
+    const onboardingIr = evento.target.closest('[data-onboarding-ir]');
+    if (onboardingIr) {
+      ctx.navegar(onboardingIr.dataset.onboardingIr);
+      return;
+    }
+    if (evento.target.closest('[data-onboarding-dispensar]')) {
+      dispensarOnboarding(true);
+      return;
+    }
+    if (evento.target.closest('[data-onboarding-mostrar]')) {
+      dispensarOnboarding(false);
+      return;
+    }
     const risco = evento.target.closest('[data-risco]');
     if (risco) {
       const destino = {
@@ -204,8 +219,132 @@ export function montarPainel(container, ctx) {
   let prazos = [];
   let pautas = [];
   let publicacoes = [];
+  let cadastros = [];
+  let documentos = [];
+  let alertasConfigurados = false;
+  // Só mostra o checklist depois que as coleções responderam (ou
+  // falharam), para não piscar "nada feito" numa empresa já ativa.
+  const carregou = {
+    prazos: false, pautas: false, cadastros: false, documentos: false, alertas: false,
+  };
+
+  // Dispensa do onboarding por empresa+usuário neste navegador.
+  // localStorage pode estar indisponível (modo privado etc.): nesse
+  // caso o checklist só some na sessão atual.
+  const chaveOnboarding =
+    `dux-onboarding-dispensado:${ctx.empresaId}:${ctx.perfil?.uid || ''}`;
+  let onboardingDispensado = false;
+  try {
+    onboardingDispensado = localStorage.getItem(chaveOnboarding) === '1';
+  } catch { /* sem localStorage: segue visível */ }
+
+  function dispensarOnboarding(dispensar) {
+    onboardingDispensado = dispensar;
+    try {
+      if (dispensar) localStorage.setItem(chaveOnboarding, '1');
+      else localStorage.removeItem(chaveOnboarding);
+    } catch { /* vale só para esta sessão */ }
+    renderizarOnboarding();
+  }
+
+  // Passos derivados dos dados reais e dos membros — nada é marcado
+  // na mão: cadastrou/lançou/convidou, o passo fecha sozinho.
+  function passosOnboarding() {
+    const rotuloCadastro = {
+      juridico: 'processo',
+      contabil: 'cliente',
+      imobiliario: 'imóvel/contrato',
+      clinica: 'paciente',
+    }[ctx.empresa?.segmento] || 'cadastro';
+    const membrosAtivos = (ctx.membros || []).filter((m) => m.ativo !== false).length;
+    return [
+      {
+        feito: cadastros.length > 0,
+        rotulo: `Cadastre o primeiro ${rotuloCadastro}`,
+        detalhe: 'É a base que liga prazos, pautas e documentos.',
+        destino: 'cadastros',
+        acao: 'Abrir cadastros',
+      },
+      {
+        feito: prazos.length > 0,
+        rotulo: 'Lance o primeiro prazo',
+        detalhe: 'Data fatal conferida, com margem interna e responsável.',
+        destino: 'prazos',
+        acao: 'Abrir prazos',
+      },
+      {
+        feito: pautas.length > 0,
+        rotulo: 'Marque a primeira pauta',
+        detalhe: 'Audiência, reunião ou compromisso com checklist de preparo.',
+        destino: 'pautas',
+        acao: 'Abrir pautas',
+      },
+      {
+        feito: documentos.length > 0,
+        rotulo: 'Controle a validade de um documento',
+        detalhe: 'Procuração, certidão ou alvará com alerta de vencimento.',
+        destino: 'documentos',
+        acao: 'Abrir documentos',
+      },
+      {
+        feito: membrosAtivos > 1,
+        rotulo: 'Convide a equipe',
+        detalhe: 'Com mais gente, prazos ganham responsável e conferência.',
+        destino: 'equipe',
+        acao: 'Abrir equipe',
+      },
+      {
+        feito: alertasConfigurados,
+        rotulo: 'Configure o resumo diário',
+        detalhe: 'Alertas por e-mail no horário que funciona para você.',
+        destino: 'alertas',
+        acao: 'Abrir alertas',
+      },
+    ];
+  }
+
+  function renderizarOnboarding() {
+    const el = container.querySelector('#painel-onboarding');
+    if (!el) return;
+    if (onboardingDispensado) {
+      el.innerHTML = `
+        <p class="apoio">
+          <button type="button" class="botao-mini" data-onboarding-mostrar>Mostrar primeiros passos</button>
+        </p>`;
+      return;
+    }
+    if (!Object.values(carregou).every(Boolean)) {
+      el.innerHTML = '<p class="carregando">Carregando primeiros passos…</p>';
+      return;
+    }
+    const passos = passosOnboarding();
+    const feitos = passos.filter((p) => p.feito).length;
+    const completo = feitos === passos.length;
+    el.innerHTML = `
+      <section class="risco" aria-labelledby="onboarding-titulo">
+        <h2 id="onboarding-titulo" class="risco-titulo">Primeiros passos (${feitos}/${passos.length})</h2>
+        <p class="apoio risco-apoio">${completo
+          ? 'Tudo pronto: a operação já está montada. Você pode dispensar este checklist.'
+          : 'Monte a operação passo a passo. Cada item fecha sozinho quando o dado existe.'}</p>
+        <div class="checklist">
+          ${passos.map((passo) => `
+          <div class="checklist-item">
+            <input type="checkbox" disabled ${passo.feito ? 'checked' : ''} aria-label="${passo.rotulo}">
+            <span class="${passo.feito ? 'feito' : ''}"><strong>${passo.rotulo}</strong>
+              <small>${passo.detalhe}</small></span>
+            ${passo.feito ? '' : `<button type="button" class="botao-mini" data-onboarding-ir="${passo.destino}">${passo.acao}</button>`}
+          </div>`).join('')}
+        </div>
+        <p>
+          <button type="button" class="botao-mini" data-onboarding-dispensar>
+            ${completo ? 'Concluir e não mostrar de novo' : 'Dispensar por enquanto'}
+          </button>
+        </p>
+      </section>`;
+  }
 
   function renderizar() {
+    renderizarOnboarding();
     const resumo = calcularResumo(prazos, pautas, publicacoes);
     container.querySelector('#contador-vencidos').textContent = resumo.vencidos;
     container.querySelector('#contador-hoje').textContent = resumo.vencemHoje;
@@ -236,17 +375,46 @@ export function montarPainel(container, ctx) {
     collection(db, 'empresas', ctx.empresaId, 'prazos'),
     (snap) => {
       prazos = snap.docs.map((d) => d.data());
+      carregou.prazos = true;
       renderizar();
     },
-    (erro) => console.error(erro)
+    (erro) => { console.error(erro); carregou.prazos = true; renderizarOnboarding(); }
   );
   const cancelarPautas = onSnapshot(
     collection(db, 'empresas', ctx.empresaId, 'pautas'),
     (snap) => {
       pautas = snap.docs.map((d) => d.data());
+      carregou.pautas = true;
       renderizar();
     },
-    (erro) => console.error(erro)
+    (erro) => { console.error(erro); carregou.pautas = true; renderizarOnboarding(); }
+  );
+  const cancelarCadastros = onSnapshot(
+    collection(db, 'empresas', ctx.empresaId, 'cadastros'),
+    (snap) => {
+      cadastros = snap.docs.map((d) => d.data());
+      carregou.cadastros = true;
+      renderizarOnboarding();
+    },
+    (erro) => { console.error(erro); carregou.cadastros = true; renderizarOnboarding(); }
+  );
+  const cancelarDocumentos = onSnapshot(
+    collection(db, 'empresas', ctx.empresaId, 'documentos'),
+    (snap) => {
+      documentos = snap.docs.map((d) => d.data());
+      carregou.documentos = true;
+      renderizarOnboarding();
+    },
+    (erro) => { console.error(erro); carregou.documentos = true; renderizarOnboarding(); }
+  );
+  const cancelarAlertas = onSnapshot(
+    doc(db, 'empresas', ctx.empresaId, 'configuracoes', `alertas-${ctx.perfil?.uid || ''}`),
+    (snap) => {
+      alertasConfigurados = snap.exists();
+      carregou.alertas = true;
+      renderizarOnboarding();
+    },
+    (erro) => { console.error(erro); carregou.alertas = true; renderizarOnboarding(); }
   );
 
   const cancelarPublicacoes = juridico
@@ -260,9 +428,14 @@ export function montarPainel(container, ctx) {
       )
     : () => {};
 
+  renderizarOnboarding();
+
   return () => {
     cancelarPrazos();
     cancelarPautas();
+    cancelarCadastros();
+    cancelarDocumentos();
+    cancelarAlertas();
     cancelarPublicacoes();
   };
 }

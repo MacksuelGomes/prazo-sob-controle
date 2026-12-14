@@ -62,8 +62,23 @@ function erroDeRede(erro, acao) {
 
 // Sobe o arquivo e devolve o caminho guardado no bucket.
 // x-upsert permite trocar o anexo do mesmo documento.
+const TAMANHO_MAXIMO = 20 * 1024 * 1024;
+const EXTENSOES_BLOQUEADAS = new Set(['exe','bat','cmd','com','scr','msi','sh','ps1','js','jar','apk']);
+
 export async function uploadArquivo(empresaId, docId, file) {
-  const caminho = `${empresaId}/${docId}/${file.name}`;
+  if (!file || file.size === 0) throw new Error('Selecione um arquivo válido.');
+  if (file.size > TAMANHO_MAXIMO) throw new Error('Arquivo acima de 20 MB. Reduza o tamanho e tente de novo.');
+  const extensao = String(file.name || '').split('.').pop()?.toLowerCase() || '';
+  if (EXTENSOES_BLOQUEADAS.has(extensao)) throw new Error('Este tipo de arquivo não é aceito no cofre de documentos.');
+  // Nome saneado + sufixo aleatório: o caminho deixa de ser adivinhável
+  // a partir do nome original enquanto as policies anon existirem.
+  const nomeSeguro = String(file.name || 'documento')
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-zA-Z0-9._-]+/g, '-').slice(0, 120) || 'documento';
+  const aleatorio = globalThis.crypto?.randomUUID
+    ? globalThis.crypto.randomUUID()
+    : `${Date.now()}-${Math.random().toString(36).slice(2, 12)}`;
+  const caminho = `${empresaId}/${docId}/${aleatorio}-${nomeSeguro}`;
   let resposta;
   try {
     resposta = await fetch(urlObjeto(caminho), {

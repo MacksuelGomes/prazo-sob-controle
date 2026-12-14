@@ -36,6 +36,64 @@ export const TIPOS_PAUTA = {
   outro: 'Outro compromisso',
 };
 
+// Janela assumida quando a pauta não tem duração/fim registrados
+// (registros antigos): 1 hora a partir do início.
+export const DURACAO_PADRAO_MINUTOS = 60;
+
+function instanteLocal(valor) {
+  if (!valor) return null;
+  const data = typeof valor.toDate === 'function' ? valor.toDate() : new Date(valor);
+  return Number.isNaN(data.getTime()) ? null : data;
+}
+
+// Duração em minutos a partir dos campos que existirem no registro:
+// duracaoMinutos (campo atual do formulário), duracaoMin ou duracao
+// (minutos). Sem campo válido, vale a janela padrão de 1 hora.
+export function duracaoPautaMinutos(pauta) {
+  const bruto = pauta?.duracaoMinutos ?? pauta?.duracaoMin ?? pauta?.duracao;
+  const minutos = Number(bruto);
+  return Number.isFinite(minutos) && minutos > 0
+    ? Math.min(24 * 60, Math.max(1, Math.round(minutos)))
+    : DURACAO_PADRAO_MINUTOS;
+}
+
+// Intervalo [início, fim) da pauta. Fim explícito (dataHoraFim/fim/
+// termino) manda sobre a duração; fim inválido ou anterior ao início
+// cai para a duração. null quando nem o início é legível.
+export function intervaloPauta(pauta) {
+  const inicio = instanteLocal(pauta?.dataHora);
+  if (!inicio) return null;
+  const fimExplicito = instanteLocal(pauta.dataHoraFim || pauta.fim || pauta.termino);
+  const fim = fimExplicito && fimExplicito > inicio
+    ? fimExplicito
+    : new Date(inicio.getTime() + duracaoPautaMinutos(pauta) * 60000);
+  return { inicio, fim };
+}
+
+// Conflitos de uma pauta candidata com as existentes: mesmo
+// responsável (preenchido) e intervalos sobrepostos. Encostar
+// (uma termina exatamente quando a outra começa) não é conflito.
+export function conflitosPauta(candidata, existentes, ignorarId = '') {
+  if (!candidata?.responsavelUid) return [];
+  const intervalo = intervaloPauta(candidata);
+  if (!intervalo) return [];
+  return (existentes || []).filter((outra) => {
+    if (!outra || outra.id === ignorarId) return false;
+    if (!outra.responsavelUid || outra.responsavelUid !== candidata.responsavelUid) return false;
+    const outroIntervalo = intervaloPauta(outra);
+    if (!outroIntervalo) return false;
+    return intervalo.inicio < outroIntervalo.fim && outroIntervalo.inicio < intervalo.fim;
+  });
+}
+
+function rotuloDuracao(pauta) {
+  const minutos = duracaoPautaMinutos(pauta);
+  if (minutos < 60) return `${minutos} min`;
+  const horas = Math.floor(minutos / 60);
+  const resto = minutos % 60;
+  return resto ? `${horas}h${String(resto).padStart(2, '0')}` : `${horas}h`;
+}
+
 export function montarPautas(container, ctx, params = {}) {
   const rotulos = rotuloCadastro(ctx.empresa.segmento);
   let pautas = [];
@@ -88,19 +146,24 @@ export function montarPautas(container, ctx, params = {}) {
         const passada = String(pauta.dataHora || '') < agora;
         const checklist = Array.isArray(pauta.checklist) ? pauta.checklist : [];
         const feitos = checklist.filter((i) => i.feito).length;
+        const conflitos = conflitosPauta(pauta, pautas, pauta.id);
         return `
-        <li class="item ${passada ? 'item-passado' : ''}" data-id="${esc(pauta.id)}">
+        <li class="item ${passada ? 'item-passado' : ''} ${conflitos.length ? 'urgencia-proximo' : ''}" data-id="${esc(pauta.id)}">
           <div class="item-corpo">
             <p class="item-titulo">${esc(TIPOS_PAUTA[pauta.tipo] || pauta.tipo || 'Compromisso')}
               ${passada ? badge('já passou', 'badge-neutra') : badge(fmtDataHora(pauta.dataHora), 'badge-destaque')}
+              ${conflitos.length ? badge('conflito de horário', 'badge-status-pendente') : ''}
             </p>
             <p class="item-meta">
-              <span><strong>${fmtDataHora(pauta.dataHora)}</strong></span>
+              <span><strong>${fmtDataHora(pauta.dataHora)}</strong> · ${esc(rotuloDuracao(pauta))}</span>
               ${pauta.localOuLink ? `<span>${esc(pauta.localOuLink)}</span>` : ''}
               ${pauta.cadastroId ? `<span>${esc(rotulos.singular)}: ${esc(tituloCadastro(pauta.cadastroId))}</span>` : ''}
               <span>Responsável: ${esc(nomeMembro(ctx.membros, pauta.responsavelUid))}</span>
             </p>
             ${pauta.descricao ? `<p class="item-meta">${esc(pauta.descricao)}</p>` : ''}
+            ${conflitos.length ? `<p class="item-meta"><strong>Conflito:</strong> ${esc(nomeMembro(ctx.membros, pauta.responsavelUid))} já tem ${conflitos
+              .map((c) => `${esc(TIPOS_PAUTA[c.tipo] || c.tipo || 'compromisso')} em ${esc(fmtDataHora(c.dataHora))} (${esc(rotuloDuracao(c))})`)
+              .join('; ')} no mesmo horário.</p>` : ''}
             ${checklist.length ? `
             <div class="checklist">
               <p class="checklist-titulo">Preparo (${feitos}/${checklist.length})</p>
@@ -131,6 +194,12 @@ export function montarPautas(container, ctx, params = {}) {
     const checklistTexto = Array.isArray(base.checklist)
       ? base.checklist.map((i) => i.texto).join('\n')
       : base.checklistTexto || '';
+    // Assinatura do conflito já alertado nesta abertura do formulário.
+    // O modal de confirmação fecharia o formulário, então o alerta é
+    // em dois passos: o 1º salvar mostra o conflito e mantém o
+    // formulário aberto; salvar de novo sem mudar horário/duração/
+    // responsável confirma e grava mesmo assim.
+    let conflitoAlertado = '';
     abrirFormulario({
       titulo: pauta ? 'Editar pauta' : 'Nova pauta',
       textoSalvar: pauta ? 'Salvar alterações' : 'Marcar pauta',
@@ -139,6 +208,10 @@ export function montarPautas(container, ctx, params = {}) {
           opcoes: Object.entries(TIPOS_PAUTA).map(([valor, rotulo]) => ({ valor, rotulo })) },
         { nome: 'dataHora', rotulo: 'Data e hora', tipo: 'datetime-local',
           valor: base.dataHora, obrigatorio: true },
+        { nome: 'duracaoMinutos', rotulo: 'Duração (minutos)', tipo: 'number',
+          valor: base.duracaoMinutos ?? base.duracaoMin ?? base.duracao ?? DURACAO_PADRAO_MINUTOS,
+          min: 5, passo: 5,
+          dica: 'Usada para alertar conflito quando o mesmo responsável já tem pauta sobreposta. Sem duração, o sistema assume 1 hora.' },
         { nome: 'cadastroId', rotulo: `Ligada a qual ${rotulos.singular}?`, tipo: 'select',
           valor: base.cadastroId || '',
           opcoes: [
@@ -167,19 +240,40 @@ export function montarPautas(container, ctx, params = {}) {
             feito: anteriores.find((i) => i.texto === texto)?.feito || false,
           }));
         const { checklistTexto: _ignorado, ...resto } = valores;
-        const dados = { ...resto, checklist };
+        const dados = {
+          ...resto,
+          duracaoMinutos: duracaoPautaMinutos({ duracaoMinutos: valores.duracaoMinutos }),
+          checklist,
+        };
+        const conflitos = conflitosPauta(dados, pautas, pauta?.id || '');
+        if (conflitos.length) {
+          const assinatura = [
+            dados.dataHora, dados.duracaoMinutos, dados.responsavelUid,
+            ...conflitos.map((c) => c.id).sort(),
+          ].join('|');
+          if (conflitoAlertado !== assinatura) {
+            conflitoAlertado = assinatura;
+            const lista = conflitos
+              .map((c) => `${TIPOS_PAUTA[c.tipo] || c.tipo || 'compromisso'} em ${fmtDataHora(c.dataHora)} (${rotuloDuracao(c)})`)
+              .join('; ');
+            throw new Error(
+              `Conflito de horário: ${nomeMembro(ctx.membros, dados.responsavelUid)} já tem ${lista}. ` +
+              'Ajuste o horário, a duração ou o responsável — ou clique em salvar de novo para manter mesmo assim.'
+            );
+          }
+        }
         if (pauta) {
           await updateDoc(doc(db, 'empresas', ctx.empresaId, 'pautas', pauta.id), dados);
-          registrarHistorico(ctx, { acao: 'atualizou', entidade: 'pauta', entidadeId: pauta.id, descricao: `${TIPOS_PAUTA[dados.tipo] || dados.tipo} · ${dados.dataHora}`, cadastroId: dados.cadastroId || '' });
-          toast('Pauta atualizada.');
+          registrarHistorico(ctx, { acao: 'atualizou', entidade: 'pauta', entidadeId: pauta.id, descricao: `${TIPOS_PAUTA[dados.tipo] || dados.tipo} · ${dados.dataHora}${conflitos.length ? ' · conflito de horário mantido' : ''}`, cadastroId: dados.cadastroId || '' });
+          toast(conflitos.length ? 'Pauta atualizada (conflito de horário mantido).' : 'Pauta atualizada.');
         } else {
           const ref = await addDoc(colecaoEmpresa(ctx.empresaId, 'pautas'), {
             ...dados,
             criadoEm: serverTimestamp(),
             criadoPor: ctx.perfil.uid,
           });
-          registrarHistorico(ctx, { acao: 'criou', entidade: 'pauta', entidadeId: ref.id, descricao: `${TIPOS_PAUTA[dados.tipo] || dados.tipo} · ${dados.dataHora}`, cadastroId: dados.cadastroId || '' });
-          toast('Pauta marcada.');
+          registrarHistorico(ctx, { acao: 'criou', entidade: 'pauta', entidadeId: ref.id, descricao: `${TIPOS_PAUTA[dados.tipo] || dados.tipo} · ${dados.dataHora}${conflitos.length ? ' · conflito de horário mantido' : ''}`, cadastroId: dados.cadastroId || '' });
+          toast(conflitos.length ? 'Pauta marcada (conflito de horário mantido).' : 'Pauta marcada.');
           if (params.aoSalvar) await params.aoSalvar(ref.id);
         }
       },

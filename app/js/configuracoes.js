@@ -1,6 +1,15 @@
 // Módulo Configurações — dados da empresa, feriados/suspensões, plano e sair.
+// A seção Plano só mostra a situação (plano/trial/limite) e as instruções
+// de contratação manual por e-mail: não há checkout online nesta versão.
 
 import { SEGMENTOS, atualizarEmpresa, rotuloSegmento, rotuloPapel } from './empresa.js';
+import {
+  PLANOS,
+  ORDEM_PLANOS,
+  EMAIL_CONTRATACAO,
+  estadoAssinatura,
+  rotuloPrecoMensal,
+} from './plano.js';
 import { feriadosNacionais } from './prazo-calculo.js';
 import { esc, fmtData, hojeISO, toast, cabecalhoModulo, registrarHistorico } from './ui.js';
 
@@ -22,6 +31,46 @@ export function montarConfiguracoes(container, ctx) {
   const proximosNacionais = feriadosNacionais(Number(hoje.slice(0, 4)))
     .filter((f) => f.data >= hoje)
     .slice(0, 5);
+
+  // Situação do plano/trial (plano.js). Empresa antiga, sem datas de
+  // trial, aparece como assinatura ativa, sem dias restantes inventados.
+  const assinatura = estadoAssinatura(ctx.empresa);
+  let textoTrial = '';
+  if (assinatura.emTrial) {
+    const fim = assinatura.trialFimISO ? `, até ${fmtData(assinatura.trialFimISO)}` : '';
+    textoTrial =
+      assinatura.diasRestantes === null
+        ? `Trial gratuito de 14 dias${fim}.`
+        : assinatura.diasRestantes === 1
+          ? `Resta 1 dia de trial gratuito${fim}.`
+          : `Restam ${assinatura.diasRestantes} dias de trial gratuito${fim}.`;
+  } else if (assinatura.trialExpirado) {
+    textoTrial = assinatura.trialFimISO
+      ? `O trial gratuito terminou em ${fmtData(assinatura.trialFimISO)}. Contrate um plano para regularizar o ambiente.`
+      : 'O trial gratuito terminou. Contrate um plano para regularizar o ambiente.';
+  }
+  const listaPlanos = ORDEM_PLANOS.map((chave) => {
+    const plano = PLANOS[chave];
+    const fundador = plano.precoFundador
+      ? ` · Fundador: R$ ${plano.precoFundador} pelos 3 primeiros meses`
+      : '';
+    const atual = chave === assinatura.plano ? ' <strong>(plano atual)</strong>' : '';
+    return `<li><span><strong>${esc(plano.rotulo)}</strong>${atual} · até ${plano.limiteUsuarios} usuários · ${esc(rotuloPrecoMensal(chave))}${esc(fundador)}</span></li>`;
+  }).join('');
+  // Contratação manual: e-mail pré-preenchido, sem pagamento dentro do app.
+  const assuntoContratacao = encodeURIComponent(
+    `Contratação Dux Jurídico — ${ctx.empresa.nome || 'minha empresa'}`
+  );
+  const corpoContratacao = encodeURIComponent(
+    [
+      `Empresa: ${ctx.empresa.nome || ''}`,
+      `Plano atual: ${assinatura.rotuloPlano} (${assinatura.rotuloStatus})`,
+      'Plano desejado: (Essencial, Equipe ou Completo)',
+      `Responsável: ${ctx.perfil.nome || ''} · ${ctx.perfil.email || ''}`,
+    ].join('\n')
+  );
+  const linkContratacao =
+    `mailto:${EMAIL_CONTRATACAO}?subject=${assuntoContratacao}&body=${corpoContratacao}`;
 
   container.innerHTML = `
     ${cabecalhoModulo({
@@ -53,9 +102,19 @@ export function montarConfiguracoes(container, ctx) {
       </div>
       <p class="dica">As alterações da lista só valem depois de salvar.</p>` : ''}
 
-      <label>Plano atual</label>
-      <p class="config-plano"><strong>${esc(ctx.empresa.plano || 'essencial')}</strong>
-        <span class="apoio">· ${esc(rotuloSegmento(ctx.empresa.segmento))}</span></p>
+      <h2 class="subtitulo">Plano</h2>
+      <p class="config-plano"><strong>${esc(assinatura.rotuloPlano)}</strong>
+        <span class="apoio">· ${esc(assinatura.rotuloStatus)} · até ${assinatura.limiteUsuarios} usuários (membros ativos + convites pendentes)</span></p>
+      ${textoTrial ? `<p class="dica">${esc(textoTrial)}</p>` : ''}
+      <ul class="lista-feriados">${listaPlanos}</ul>
+      <p class="dica"><strong>Como contratar ou fazer upgrade:</strong> nesta versão
+        não há checkout online nem cobrança automática dentro do sistema.
+        Envie um e-mail para ${esc(EMAIL_CONTRATACAO)} informando a empresa e o
+        plano desejado; você recebe as instruções de pagamento e, após a
+        confirmação, ativamos o plano manualmente neste ambiente.</p>
+      ${podeEditar
+        ? `<p class="dica"><a href="${esc(linkContratacao)}">Solicitar contratação por e-mail</a> (abre seu aplicativo de e-mail com a mensagem pronta para revisar e enviar).</p>`
+        : '<p class="dica">Para contratar ou fazer upgrade, peça ao dono ou a um admin da empresa.</p>'}
       <label>Sua conta</label>
       <p class="config-plano">${esc(ctx.perfil.nome || '')} · ${esc(ctx.perfil.email || '')}
         <span class="apoio">· papel ${esc(rotuloPapel(ctx.perfil.papel))}</span></p>

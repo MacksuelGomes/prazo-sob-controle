@@ -1,7 +1,8 @@
 // Módulo Publicações (jurídico) — caixa de entrada e triagem.
 // Coleção: empresas/{empresaId}/publicacoes
-// A captura automática dos tribunais não faz parte da v1; a publicação é
-// colada aqui e triada por gente. IA de triagem é da versão Completo.
+// A captura automática dos tribunais depende de integração externa;
+// aqui há importação em lote colada e triagem assistida local, sempre
+// com decisão humana.
 
 import {
   doc,
@@ -61,9 +62,11 @@ export function montarPublicacoes(container, ctx, params = {}) {
         })}
     ${embutido ? '' : `
     <div class="aviso aviso-ia">
-      <strong>IA de triagem entra na versão Completo.</strong>
-      Por enquanto a classificação é sua — e a data fatal continua sendo
-      definida e conferida por gente, com ou sem IA.
+      <strong>Importação em lote:</strong> cole várias publicações separadas
+      por uma linha com <span class="mono">---</span>. O Dux extrai o CNJ,
+      sugere o tipo de ato e vincula ao processo cadastrado quando encontra.
+      A decisão de triagem continua humana.
+      ${ctx.podeEscrever ? '<button type="button" class="botao-mini botao-mini-destaque" data-acao="importar-lote">Importar em lote</button>' : ''}
     </div>`}
     <p class="aviso aviso-filtro" id="publicacoes-filtro-aviso" hidden>Mostrando só as publicações <strong>aguardando triagem</strong>. <button type="button" class="botao-texto" data-acao="limpar-filtro-triagem">Ver todas</button></p>
     <div id="publicacoes-lista"><p class="carregando">Carregando…</p></div>
@@ -154,6 +157,50 @@ export function montarPublicacoes(container, ctx, params = {}) {
     renderizarVincular();
   }
 
+
+  function extrairCNJ(texto) {
+    return (String(texto).match(/\d{7}-\d{2}\.\d{4}\.\d\.\d{2}\.\d{4}/) || [''])[0];
+  }
+  function sugerirTipo(texto) {
+    const t = String(texto).toLowerCase();
+    if (/audiência|audiencia/.test(t)) return 'audiencia';
+    if (/citação|citacao|cite-se/.test(t)) return 'citacao';
+    if (/sentença|sentenca|decisão|decisao|acórdão|acordao/.test(t)) return 'decisao';
+    if (/despacho/.test(t)) return 'despacho';
+    if (/intimação|intimacao|intime-se/.test(t)) return 'intimacao';
+    return 'outro';
+  }
+  function abrirImportacaoLote() {
+    abrirFormulario({
+      titulo: 'Importar publicações em lote',
+      textoSalvar: 'Importar para triagem',
+      campos: [
+        { nome: 'lote', rotulo: 'Publicações (separe cada uma com uma linha ---)', tipo: 'textarea', linhas: 12, obrigatorio: true, placeholder: 'Cole a primeira publicação…\n---\nCole a segunda…' },
+        { nome: 'dataDisponibilizacao', rotulo: 'Data de disponibilização', tipo: 'date', valor: hojeISO(), obrigatorio: true },
+      ],
+      aoSalvar: async (valores) => {
+        const partes = String(valores.lote).split(/^\s*---\s*$/m).map((x) => x.trim()).filter(Boolean);
+        if (!partes.length) throw new Error('Nenhuma publicação encontrada.');
+        const existentes = new Set(publicacoes.map((p) => String(p.texto || '').trim()));
+        let criadas = 0; let duplicadas = 0;
+        for (const texto of partes) {
+          if (existentes.has(texto)) { duplicadas += 1; continue; }
+          const processo = extrairCNJ(texto);
+          const cadastro = cadastros.find((c) => processo && String(c.identificador || '').replace(/\D/g,'') === processo.replace(/\D/g,''));
+          const ref = await addDoc(colecaoEmpresa(ctx.empresaId, 'publicacoes'), {
+            texto, dataDisponibilizacao: valores.dataDisponibilizacao,
+            tipoAto: sugerirTipo(texto), processo, cadastroId: cadastro?.id || '',
+            triagem: 'pendente', origem: 'importacao-lote',
+            criadoEm: serverTimestamp(), criadoPor: ctx.perfil.uid,
+          });
+          registrarHistorico(ctx, { acao: 'importou', entidade: 'publicacao', entidadeId: ref.id, descricao: processo || 'lote', cadastroId: cadastro?.id || '' });
+          criadas += 1;
+        }
+        toast(`${criadas} publicação(ões) importada(s)${duplicadas ? `; ${duplicadas} duplicada(s) ignorada(s)` : ''}.`);
+      },
+    });
+  }
+
   function abrirForm(prefill = {}) {
     abrirFormulario({
       titulo: 'Nova publicação',
@@ -174,8 +221,12 @@ export function montarPublicacoes(container, ctx, params = {}) {
           ] },
       ],
       aoSalvar: async (valores) => {
+        const processo = valores.processo || extrairCNJ(valores.texto);
+        const cadastroAuto = !valores.cadastroId && processo
+          ? cadastros.find((c) => String(c.identificador || '').replace(/\D/g,'') === processo.replace(/\D/g,''))
+          : null;
         const ref = await addDoc(colecaoEmpresa(ctx.empresaId, 'publicacoes'), {
-          ...valores,
+          ...valores, processo, cadastroId: valores.cadastroId || cadastroAuto?.id || '',
           triagem: 'pendente',
           criadoEm: serverTimestamp(),
           criadoPor: ctx.perfil.uid,
@@ -190,6 +241,7 @@ export function montarPublicacoes(container, ctx, params = {}) {
     const botao = evento.target.closest('[data-acao]');
     if (!botao) return;
     const acao = botao.dataset.acao;
+    if (acao === 'importar-lote') { abrirImportacaoLote(); return; }
     if (acao === 'novo') {
       abrirForm(embutido ? { cadastroId: params.cadastroId } : {});
       return;

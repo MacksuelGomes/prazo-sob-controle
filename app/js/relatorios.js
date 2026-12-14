@@ -2,7 +2,15 @@
 // Lê cadastros e prazos da empresa; exporta CSV para reunião/prestação
 // de contas. Módulo do plano Completo, liberado no beta.
 
-import { onSnapshot } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+import {
+  doc,
+  getDoc,
+  getDocs,
+  onSnapshot,
+  writeBatch,
+  Timestamp,
+} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+import { db } from './firebase-config.js';
 import { rotuloCadastro } from './empresa.js';
 import { STATUS_PRAZO } from './prazos.js';
 import {
@@ -18,8 +26,132 @@ import {
   nomeMembro,
   cabecalhoModulo,
   baixarCSV,
+  confirmar,
+  registrarHistorico,
   toast,
 } from './ui.js';
+
+// Subcoleções de empresas/{empresaId} que entram no backup JSON.
+// Lista fechada (whitelist): a restauração ignora qualquer outra
+// coleção que venha no arquivo. Membros (usuarios/) e os arquivos
+// anexos do cofre NÃO entram: o backup guarda os registros e os
+// metadados dos documentos, não contas de acesso nem binários.
+export const COLECOES_BACKUP = [
+  'cadastros',
+  'prazos',
+  'pautas',
+  'documentos',
+  'publicacoes',
+  'financeiro',
+  'historico',
+  'configuracoes',
+  'convites',
+];
+
+const FORMATO_BACKUP = 'dux-juridico-backup';
+const TAMANHO_MAX_BACKUP = 25 * 1024 * 1024;
+
+// Backup/restauração só para quem gere a empresa. Se o ctx um dia
+// trouxer um flag próprio (ehGestor/podeGerenciar), ele manda; senão
+// vale o papel do perfil: dono, admin ou gestor ativos.
+function podeGerirBackup(ctx) {
+  if (ctx?.perfil?.ativo === false) return false;
+  if (typeof ctx?.ehGestor === 'boolean') return ctx.ehGestor;
+  if (typeof ctx?.podeGerenciar === 'boolean') return ctx.podeGerenciar;
+  return ['dono', 'admin', 'gestor'].includes(ctx?.perfil?.papel);
+}
+
+// Timestamp/Date viram marcador { __duxTipo:'timestamp', iso } para
+// voltarem como Timestamp na restauração, sem virar texto comum.
+function serializar(valor) {
+  if (valor === null || valor === undefined) return valor ?? null;
+  if (valor instanceof Timestamp || typeof valor?.toDate === 'function') {
+    return { __duxTipo: 'timestamp', iso: valor.toDate().toISOString() };
+  }
+  if (valor instanceof Date) return { __duxTipo: 'timestamp', iso: valor.toISOString() };
+  if (Array.isArray(valor)) return valor.map(serializar);
+  if (typeof valor === 'object') {
+    const saida = {};
+    for (const [chave, item] of Object.entries(valor)) {
+      if (item !== undefined) saida[chave] = serializar(item);
+    }
+    return saida;
+  }
+  return valor;
+}
+
+const CHAVES_PERIGOSAS = new Set(['__proto__', 'constructor', 'prototype']);
+
+function desserializar(valor) {
+  if (Array.isArray(valor)) return valor.map(desserializar);
+  if (valor && typeof valor === 'object') {
+    if (valor.__duxTipo === 'timestamp' && typeof valor.iso === 'string') {
+      const data = new Date(valor.iso);
+      if (!Number.isNaN(data.getTime())) return Timestamp.fromDate(data);
+    }
+    const saida = {};
+    for (const [chave, item] of Object.entries(valor)) {
+      if (!CHAVES_PERIGOSAS.has(chave)) saida[chave] = desserializar(item);
+    }
+    return saida;
+  }
+  return valor;
+}
+
+function idValido(id) {
+  return typeof id === 'string' && id.length > 0 && id.length <= 1500 && !id.includes('/');
+}
+
+// Normaliza o conteúdo do arquivo para
+// { colecoes: { nome: [{id, dados}] }, ignoradas: [nomes], empresa }.
+// Aceita o formato exportado aqui e, por tolerância, coleções como
+// mapa { id: dados }. Lança Error com mensagem amigável se inválido.
+export function analisarBackup(conteudo) {
+  if (!conteudo || typeof conteudo !== 'object' || Array.isArray(conteudo)) {
+    throw new Error('Arquivo inválido: o backup precisa ser um JSON do Dux Jurídico.');
+  }
+  if (conteudo.formato && conteudo.formato !== FORMATO_BACKUP) {
+    throw new Error('Arquivo inválido: este JSON não é um backup do Dux Jurídico.');
+  }
+  const bruto = conteudo.colecoes && typeof conteudo.colecoes === 'object'
+    ? conteudo.colecoes
+    : conteudo;
+  const colecoes = {};
+  const ignoradas = [];
+  let total = 0;
+  for (const [nome, itens] of Object.entries(bruto)) {
+    if (!COLECOES_BACKUP.includes(nome)) {
+      if (Array.isArray(itens) || (itens && typeof itens === 'object')) ignoradas.push(nome);
+      continue;
+    }
+    const porId = new Map();
+    const lista = Array.isArray(itens)
+      ? itens
+      : Object.entries(itens || {}).map(([id, dados]) => ({ id, dados }));
+    for (const item of lista) {
+      const id = item?.id;
+      const dados = item?.dados && typeof item.dados === 'object' && !Array.isArray(item.dados)
+        ? item.dados
+        : null;
+      if (!idValido(id) || !dados) {
+        throw new Error(`Backup inválido: registro sem id/dados válidos na coleção "${nome}".`);
+      }
+      const { id: _idInterno, ...semId } = dados;
+      porId.set(id, { id, dados: semId }); // id repetido: o último vence
+    }
+    colecoes[nome] = [...porId.values()];
+    total += colecoes[nome].length;
+  }
+  if (total === 0) throw new Error('Backup vazio: nenhuma coleção conhecida com registros.');
+  return {
+    colecoes,
+    ignoradas,
+    total,
+    empresa: conteudo.empresa && typeof conteudo.empresa === 'object' ? conteudo.empresa : null,
+    empresaIdOrigem: typeof conteudo.empresaId === 'string' ? conteudo.empresaId : '',
+    exportadoEm: typeof conteudo.exportadoEm === 'string' ? conteudo.exportadoEm : '',
+  };
+}
 
 function instante(valor) {
   if (!valor) return null;
@@ -35,6 +167,7 @@ function diasSemMovimento(cadastro) {
 
 export function montarRelatorios(container, ctx) {
   const rotulos = rotuloCadastro(ctx.empresa.segmento);
+  const gestor = podeGerirBackup(ctx);
   let cadastros = [];
   let prazos = [];
   let carregou = { cadastros: false, prazos: false };
@@ -50,6 +183,20 @@ export function montarRelatorios(container, ctx) {
       <button type="button" class="botao botao-secundario" data-acao="csv-prazos">Exportar prazos (CSV)</button>
       <button type="button" class="botao botao-secundario" data-acao="csv-cadastros">Exportar ${esc(rotulos.plural.toLowerCase())} (CSV)</button>
     </div>
+    ${gestor ? `
+    <h2 class="subtitulo">Backup completo (JSON)</h2>
+    <p class="apoio">Exporta os dados da empresa e todas as subcoleções
+      (${COLECOES_BACKUP.join(', ')}) com os IDs originais, para guardar ou
+      restaurar depois. Membros/acessos e os arquivos anexos do cofre não
+      entram no arquivo. Guarde o backup em local seguro: ele contém os
+      dados da operação.</p>
+    <div class="painel-atalhos">
+      <button type="button" class="botao botao-secundario" data-acao="backup-exportar">Exportar backup (JSON)</button>
+      <label class="botao botao-secundario" for="backup-arquivo">Restaurar/importar backup…</label>
+      <input type="file" id="backup-arquivo" accept=".json,application/json" hidden ${ctx.podeEscrever ? '' : 'disabled'}>
+    </div>
+    <p class="dica" id="backup-status" role="status"></p>
+    ${ctx.podeEscrever ? '' : '<p class="dica">Seu papel é de leitura: dá para exportar, mas não restaurar.</p>'}` : ''}
     <div id="relatorios-conteudo"><p class="carregando">Carregando…</p></div>`;
 
   const conteudoEl = container.querySelector('#relatorios-conteudo');
@@ -192,9 +339,196 @@ export function montarRelatorios(container, ctx) {
             </li>`).join('')}</ul>`}`;
   }
 
+  const backupStatusEl = container.querySelector('#backup-status');
+  function statusBackup(texto) {
+    if (backupStatusEl) backupStatusEl.textContent = texto;
+  }
+
+  async function exportarBackup(botao) {
+    if (!gestor) return;
+    botao.disabled = true;
+    statusBackup('Gerando backup… lendo todas as subcoleções da empresa.');
+    try {
+      const falhas = [];
+      let empresaDados = null;
+      try {
+        const snap = await getDoc(doc(db, 'empresas', ctx.empresaId));
+        empresaDados = snap.exists() ? snap.data() : { ...(ctx.empresa || {}) };
+      } catch (erro) {
+        console.error(erro);
+        falhas.push('empresa');
+        empresaDados = { ...(ctx.empresa || {}) };
+      }
+      const resultados = await Promise.allSettled(
+        COLECOES_BACKUP.map((nome) => getDocs(colecaoEmpresa(ctx.empresaId, nome)))
+      );
+      const colecoes = {};
+      let total = 0;
+      resultados.forEach((resultado, indice) => {
+        const nome = COLECOES_BACKUP[indice];
+        if (resultado.status === 'fulfilled') {
+          colecoes[nome] = resultado.value.docs.map((d) => ({ id: d.id, dados: serializar(d.data()) }));
+          total += colecoes[nome].length;
+        } else {
+          console.error(resultado.reason);
+          colecoes[nome] = [];
+          falhas.push(nome);
+        }
+      });
+      const { id: _empresaIdInterno, ...empresaSemId } = empresaDados || {};
+      const backup = {
+        formato: FORMATO_BACKUP,
+        versao: 1,
+        exportadoEm: new Date().toISOString(),
+        empresaId: ctx.empresaId,
+        completo: falhas.length === 0,
+        falhas,
+        empresa: serializar(empresaSemId),
+        colecoes,
+      };
+      const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `dux-backup-${hojeISO()}.json`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      registrarHistorico(ctx, {
+        acao: 'exportou',
+        entidade: 'backup',
+        descricao: `${total} registros${falhas.length ? ` · parcial, sem: ${falhas.join(', ')}` : ' · completo'}`,
+      });
+      if (falhas.length) {
+        statusBackup(`Backup baixado, mas PARCIAL: não foi possível ler ${falhas.join(', ')}. Confira as permissões e exporte de novo.`);
+        toast('Backup parcial baixado. Veja o aviso na tela.', 'erro');
+      } else {
+        statusBackup(`Backup completo baixado: ${total} registros de ${COLECOES_BACKUP.length} subcoleções.`);
+        toast('Backup completo baixado.');
+      }
+    } catch (erro) {
+      console.error(erro);
+      statusBackup('Não foi possível gerar o backup agora. Tente de novo.');
+      toast('Não foi possível gerar o backup.', 'erro');
+    } finally {
+      botao.disabled = false;
+    }
+  }
+
+  async function restaurarBackup(arquivo) {
+    if (!gestor || !ctx.podeEscrever || !arquivo) return;
+    if (arquivo.size > TAMANHO_MAX_BACKUP) {
+      toast('Arquivo grande demais para um backup (limite de 25 MB).', 'erro');
+      return;
+    }
+    let analise;
+    try {
+      analise = analisarBackup(JSON.parse(await arquivo.text()));
+    } catch (erro) {
+      console.error(erro);
+      statusBackup(erro?.message || 'Não foi possível ler o arquivo de backup.');
+      toast('Arquivo de backup inválido.', 'erro');
+      return;
+    }
+    const resumoColecoes = COLECOES_BACKUP
+      .filter((nome) => analise.colecoes[nome]?.length)
+      .map((nome) => `${nome}: ${analise.colecoes[nome].length}`)
+      .join(' · ');
+    const outraEmpresa = analise.empresaIdOrigem && analise.empresaIdOrigem !== ctx.empresaId;
+    const ok = await confirmar({
+      titulo: 'Restaurar este backup?',
+      texto:
+        `${analise.total} registros (${resumoColecoes}) serão gravados na empresa atual, ` +
+        'sobrescrevendo registros com o mesmo ID. Registros que não estão no backup NÃO são apagados. ' +
+        'Membros/acessos e arquivos anexos não são restaurados.' +
+        (outraEmpresa ? ' Atenção: este backup foi exportado de OUTRA empresa.' : '') +
+        (analise.ignoradas.length ? ` Coleções ignoradas por segurança: ${analise.ignoradas.join(', ')}.` : ''),
+      textoConfirmar: 'Restaurar backup',
+    });
+    if (!ok) {
+      statusBackup('Restauração cancelada. Nada foi alterado.');
+      return;
+    }
+    statusBackup(`Restaurando ${analise.total} registros… não feche a página.`);
+    let gravados = 0;
+    try {
+      const operacoes = [];
+      for (const nome of COLECOES_BACKUP) {
+        for (const item of analise.colecoes[nome] || []) {
+          operacoes.push({ nome, id: item.id, dados: desserializar(item.dados) });
+        }
+      }
+      // Lotes de até 400 (limite do batch é 500). Se um lote falhar,
+      // os anteriores já foram gravados: o aviso diz quanto entrou.
+      for (let i = 0; i < operacoes.length; i += 400) {
+        const lote = writeBatch(db);
+        for (const op of operacoes.slice(i, i + 400)) {
+          lote.set(doc(db, 'empresas', ctx.empresaId, op.nome, op.id), op.dados);
+        }
+        await lote.commit();
+        gravados += Math.min(400, operacoes.length - i);
+        statusBackup(`Restaurando… ${gravados}/${operacoes.length} registros gravados.`);
+      }
+      // Dados da empresa: só campos seguros, fora do lote (regras de
+      // dono/admin podem barrar gestor; isso não desfaz o resto).
+      // Plano, status e dono nunca vêm do arquivo.
+      let empresaAviso = '';
+      if (analise.empresa) {
+        const seguros = {};
+        const dadosEmpresa = desserializar(analise.empresa);
+        if (typeof dadosEmpresa.nome === 'string' && dadosEmpresa.nome.trim()) {
+          seguros.nome = dadosEmpresa.nome.trim();
+        }
+        if (['juridico', 'contabil', 'imobiliario', 'clinica', 'outro'].includes(dadosEmpresa.segmento)) {
+          seguros.segmento = dadosEmpresa.segmento;
+        }
+        if (Array.isArray(dadosEmpresa.feriadosExtras)) {
+          seguros.feriadosExtras = dadosEmpresa.feriadosExtras;
+        }
+        if (Object.keys(seguros).length) {
+          try {
+            await writeBatch(db)
+              .set(doc(db, 'empresas', ctx.empresaId), seguros, { merge: true })
+              .commit();
+            if (ctx.recarregarEmpresa) await ctx.recarregarEmpresa().catch(() => {});
+          } catch (erro) {
+            console.error(erro);
+            empresaAviso = ' Os dados da empresa (nome/segmento/feriados) não foram restaurados — confira em Configurações.';
+          }
+        }
+      }
+      registrarHistorico(ctx, {
+        acao: 'restaurou',
+        entidade: 'backup',
+        descricao: `${gravados} registros restaurados de arquivo${outraEmpresa ? ' de outra empresa' : ''}`,
+      });
+      statusBackup(`Restauração concluída: ${gravados} registros gravados.${empresaAviso}`);
+      toast('Backup restaurado.');
+    } catch (erro) {
+      console.error(erro);
+      statusBackup(
+        `A restauração parou com ${gravados}/${analise.total} registros gravados. ` +
+        'Confira as permissões e tente de novo: restaurar o mesmo arquivo por cima é seguro (mesmos IDs).'
+      );
+      toast('Restauração incompleta. Veja o aviso na tela.', 'erro');
+    }
+  }
+
+  const arquivoBackupEl = container.querySelector('#backup-arquivo');
+  arquivoBackupEl?.addEventListener('change', async () => {
+    const arquivo = arquivoBackupEl.files?.[0];
+    arquivoBackupEl.value = ''; // permite escolher o mesmo arquivo de novo
+    await restaurarBackup(arquivo);
+  });
+
   container.addEventListener('click', (evento) => {
     const botao = evento.target.closest('[data-acao]');
     if (!botao) return;
+    if (botao.dataset.acao === 'backup-exportar') {
+      exportarBackup(botao);
+      return;
+    }
     if (botao.dataset.acao === 'csv-prazos') {
       if (prazos.length === 0) { toast('Nenhum prazo para exportar.', 'erro'); return; }
       baixarCSV(

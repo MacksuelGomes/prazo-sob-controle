@@ -90,8 +90,8 @@ Importação CSV (cadastros e prazos, com prévia e linhas puladas),
 Histórico/auditoria, Alertas (preferências salvas + resumo do dia na
 tela; envio por e-mail depende de backend) e Configurações.
 Financeiro e Relatórios são módulos reais do plano Completo, liberados
-no beta; Portal do cliente e IA de triagem são telas do Completo,
-ainda sem funcionalidade. Ver seção abaixo.
+no beta; Portal do cliente (resumo compartilhável) e triagem assistida
+local também funcionam — ver atualização de 14/12/2026 no fim.
 
 Papel `leitura` não vê botões de escrita (as regras do Firestore também
 bloqueiam). Toda criação/edição/exclusão/conferência grava em
@@ -130,7 +130,7 @@ bloqueiam). Toda criação/edição/exclusão/conferência grava em
   responsável, cadastros por fase, próximos 30 dias, parados (sem
   próximo ato ou sem movimentação há 30+ dias, via `atualizadoEm`) e
   exportação CSV de prazos e cadastros.
-- Portal do cliente e IA de triagem seguem como telas do Completo.
+- Portal do cliente e triagem assistida: ver atualização de 14/12/2026.
 
 ### Limitação atual das regras e texto sugerido para publicar
 

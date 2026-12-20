@@ -423,6 +423,7 @@
         <a href="#preco">Garantia de 15 dias</a>
         <a href="termos.html">Termos de Uso</a>
         <a href="privacidade.html">Política de Privacidade</a>
+        <a href="termos.html">Reembolso e garantia</a>
       </div>
     </div>
     <div class="foot-base">
@@ -432,5 +433,26 @@
   </div>
 </footer>
 
+<!-- asc-legal-checklist -->
+<style id="asc-legal-checklist-style">
+a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible,[tabindex]:focus-visible{outline:3px solid #c9a45c;outline-offset:2px;border-radius:4px}
+#asc-cookie-banner{position:fixed;left:16px;right:16px;bottom:16px;z-index:9999;max-width:720px;margin:0 auto;background:#0a1628;color:#f7f3ec;border:1px solid #c9a45c;border-radius:14px;padding:16px 18px;box-shadow:0 12px 40px rgba(0,0,0,.35);font:14px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif}
+#asc-cookie-banner p{margin:0 0 12px}
+#asc-cookie-banner a{color:#e6c96a;text-decoration:underline}
+#asc-cookie-banner .asc-cookie-actions{display:flex;gap:10px;flex-wrap:wrap}
+#asc-cookie-banner button{cursor:pointer;border-radius:999px;padding:9px 18px;font:inherit;font-weight:600}
+#asc-cookie-accept{background:#c9a45c;color:#0a1628;border:1px solid #c9a45c}
+#asc-cookie-reject{background:transparent;color:#f7f3ec;border:1px solid rgba(247,243,236,.55)}
+</style>
+<div id="asc-cookie-banner" role="region" aria-label="Aviso de cookies" hidden>
+<p>Usamos cookies essenciais para o site funcionar e, com a sua permissão, cookies de medição para entender o uso das páginas. Saiba mais na <a href="privacidade.html">Política de Privacidade</a>.</p>
+<div class="asc-cookie-actions">
+<button type="button" id="asc-cookie-accept">Aceitar</button>
+<button type="button" id="asc-cookie-reject">Recusar</button>
+</div>
+</div>
+<script>
+(function(){var k="asc-cookie-consent",b=document.getElementById("asc-cookie-banner");if(!b)return;try{if(localStorage.getItem(k))return;}catch(e){}b.hidden=false;function save(v){try{localStorage.setItem(k,v);}catch(e){}b.hidden=true;}document.getElementById("asc-cookie-accept").addEventListener("click",function(){save("accepted");});document.getElementById("asc-cookie-reject").addEventListener("click",function(){save("rejected");});})();
+</script>
 </body>
 </html>
